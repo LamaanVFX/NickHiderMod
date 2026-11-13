@@ -5,6 +5,7 @@ import org.polyfrost.nickhider.util.NameRewriter;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -23,7 +24,7 @@ public abstract class MixinMellowExtendedStatsTabOverlay {
             remap = false
     )
     private void nickhider$rewriteMellowNameCell(PlayerInfo playerInfo, int column,
-                                                  Object scope, int displayColumnIndex,
+                                                  @Coerce Object scope, int displayColumnIndex,
                                                   CallbackInfoReturnable<String> cir) {
         // Mellow uses column id 2 for its player-name cell (including its optional head icon).
         if (column != 2) return;
