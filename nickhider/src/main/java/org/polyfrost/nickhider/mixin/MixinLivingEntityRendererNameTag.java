@@ -6,6 +6,7 @@ import net.minecraft.entity.Entity;
 import org.polyfrost.nickhider.util.NametagRewriteContext;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
+import org.spongepowered.asm.mixin.injection.Coerce;
 
 /**
  * In 1.8.9, player labels are rendered through RendererLivingEntity's renderName method, not
@@ -19,11 +20,13 @@ public abstract class MixinLivingEntityRendererNameTag {
             method = "m_57999929(Lnet/minecraft/unmapped/C_74425583;DDD)V",
             remap = false
     )
-    private void nickhider$withNametagEntityContext(Entity entity, double x, double y, double z,
+    private void nickhider$withNametagEntityContext(@Coerce Object renderedEntity,
+                                                    double x, double y, double z,
                                                     Operation<Void> original) {
+        Entity entity = (Entity) renderedEntity;
         Entity previous = NametagRewriteContext.enter(entity);
         try {
-            original.call(entity, x, y, z);
+            original.call(renderedEntity, x, y, z);
         } finally {
             NametagRewriteContext.restore(previous);
         }
