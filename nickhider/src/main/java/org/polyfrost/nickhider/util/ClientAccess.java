@@ -57,7 +57,7 @@ public final class ClientAccess {
             }
 
             // OneClient/OneConfig's own 1.8.9 compatibility path uses this direct API.
-            Collection<PlayerInfo> online = self.getNetworkHandler().getOnlinePlayers();
+            Collection<PlayerInfo> online = minecraft.getNetworkHandler().getOnlinePlayers();
             if (online != null) {
                 for (PlayerInfo info : online) {
                     if (info == null) continue;
