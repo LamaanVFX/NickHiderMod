@@ -5,8 +5,7 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "MixinTextRenderer",
-    "MixinAbstractClientPlayerEntity",
-    "MixinPlayerListEntry"
+    "MixinAbstractClientPlayerEntity"
   ],
   "injectors": {
     "defaultRequire": 1
