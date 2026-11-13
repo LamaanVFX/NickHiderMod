@@ -51,11 +51,12 @@ public final class NameRewriter {
     private static AliasSnapshot aliases() {
         List<ClientAccess.PlayerIdentity> currentPlayers = players();
         String custom = NickHiderConfig.customName == null ? "" : NickHiderConfig.customName.trim();
-        String prefixSuffix = NickHiderConfig.prefixAndSuffix == null ? "" : NickHiderConfig.prefixAndSuffix;
+        String prefix = NickHiderConfig.prefix == null ? "" : NickHiderConfig.prefix;
+        String suffix = NickHiderConfig.suffix == null ? "" : NickHiderConfig.suffix;
         boolean hideSelf = NickHiderConfig.hideYourName;
         boolean hideOthers = NickHiderConfig.hideOtherNames;
 
-        StringBuilder key = new StringBuilder(custom).append('|').append(prefixSuffix)
+        StringBuilder key = new StringBuilder(custom).append('|').append(prefix).append('|').append(suffix)
                 .append('|').append(hideSelf).append('|').append(hideOthers);
         for (ClientAccess.PlayerIdentity player : currentPlayers) {
             key.append('|').append(player.local ? 'L' : 'O').append(':').append(player.name);
