@@ -5,7 +5,7 @@ import org.polyfrost.oneconfig.api.config.v1.Config.Category;
 import org.polyfrost.oneconfig.api.config.v1.annotations.Switch;
 import org.polyfrost.oneconfig.api.config.v1.annotations.Text;
 
-/** Nick Hider's OneConfig v1 settings, grouped to mirror the supplied screenshots. */
+/** Nick Hider's OneConfig v1 settings, grouped to mirror the supplied UI. */
 public final class NickHiderConfig extends Config {
     public static final NickHiderConfig INSTANCE = new NickHiderConfig();
 
@@ -22,9 +22,13 @@ public final class NickHiderConfig extends Config {
             placeholder = "Enter replacement name")
     public static String customName = "TenshiiKillorhAHa";
 
-    @Text(title = "Prefix And Suffix", category = "Name Hiding", subcategory = "General",
-            placeholder = "Use prefix|suffix")
-    public static String prefixAndSuffix = "";
+    @Text(title = "Prefix", category = "Name Hiding", subcategory = "Prefix And Suffix",
+            placeholder = "Optional prefix")
+    public static String prefix = "";
+
+    @Text(title = "Suffix", category = "Name Hiding", subcategory = "Prefix And Suffix",
+            placeholder = "Optional suffix")
+    public static String suffix = "";
 
     @Switch(title = "Hide Skins", category = "Skin Hiding", subcategory = "General")
     public static boolean hideSkins = true;
