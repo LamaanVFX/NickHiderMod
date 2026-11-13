@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "\${mod_id}",
+  "version": "\${version}",
+  "name": "\${mod_name}",
+  "description": "Client-side name and skin privacy controls for Minecraft 1.8.9 / OneClient.",
+  "environment": "client",
+  "authors": ["LamaanVFX"],
+  "entrypoints": {
+    "client": ["org.polyfrost.nickhider.NickHider"]
+  },
+  "mixins": ["mixins.nickhider.json"],
+  "depends": {
+    "minecraft": "1.8.9",
+    "fabricloader": ">=0.19.5",
+    "java": ">=25",
+    "fabric-language-kotlin": ">=1.14.1",
+    "oneconfigv1": ">=1.6.0",
+    "compose-multiplatform": ">=1.0.6"
+  }
+}
