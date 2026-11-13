@@ -49,6 +49,7 @@ jobs:
           jar tf "$jar_file" | grep -q '^mixins.nickhider.refmap.json$'
           jar tf "$jar_file" | grep -q 'org/polyfrost/nickhider/mixin/MixinPlayerTabOverlay.class'
           jar tf "$jar_file" | grep -q 'org/polyfrost/nickhider/mixin/MixinPlayerInfo.class'
+          jar tf "$jar_file" | grep -q 'org/polyfrost/nickhider/mixin/MixinChatComponent.class'
 
       - name: Upload JAR artifact
         uses: actions/upload-artifact@v4

@@ -2,12 +2,17 @@ package org.polyfrost.nickhider.config;
 
 import org.polyfrost.oneconfig.api.config.v1.Config;
 import org.polyfrost.oneconfig.api.config.v1.Config.Category;
+import org.polyfrost.oneconfig.api.config.v1.annotations.MasterToggle;
 import org.polyfrost.oneconfig.api.config.v1.annotations.Switch;
 import org.polyfrost.oneconfig.api.config.v1.annotations.Text;
 
 /** Nick Hider's OneConfig v1 settings, grouped to mirror the supplied UI. */
 public final class NickHiderConfig extends Config {
     public static final NickHiderConfig INSTANCE = new NickHiderConfig();
+
+    /** OneConfig's RShift mod-card master switch. */
+    @MasterToggle
+    public static boolean enabled = true;
 
     @Switch(title = "Hide Names", category = "Name Hiding", subcategory = "General")
     public static boolean hideNames = true;

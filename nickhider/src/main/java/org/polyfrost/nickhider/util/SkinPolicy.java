@@ -6,83 +6,95 @@ import net.minecraft.client.entity.living.player.ClientPlayerEntity;
 import net.minecraft.resource.Identifier;
 import org.polyfrost.nickhider.config.NickHiderConfig;
 
-/** Centralized skin policy with no reflection or per-frame player-list scans. */
+import java.util.UUID;
+
+/**
+ * Skin policy shared by the in-world player getter and the tab-list PlayerInfo skin getter.
+ *
+ * The authenticated account skin is resolved from the session GameProfile through OneConfig's
+ * 1.8.9 SkinManagerCompat API. It is not inferred from the already-overridden player renderer.
+ */
 public final class SkinPolicy {
     private static final Identifier HIDDEN_SKIN = new Identifier("textures/entity/steve.png");
-    private static final ThreadLocal<Boolean> BYPASS = ThreadLocal.withInitial(() -> false);
-    private static final long LOCAL_SKIN_CACHE_NANOS = 1_000_000_000L;
+    private static final long RETRY_NANOS = 5_000_000_000L;
 
-    private static volatile Identifier localSkin;
-    private static volatile long nextLocalSkinRefresh;
+    private static volatile Identifier accountSkin;
+    private static volatile UUID requestedProfile;
+    private static volatile long nextRequestNanos;
+    private static volatile boolean requestInFlight;
 
     private SkinPolicy() {
     }
 
-    public static Identifier forPlayer(ClientPlayerEntity player, Identifier original) {
-        if (BYPASS.get() || player == null) return original;
+    /** Called from the local player tick. Starts one async session-skin request, never a render hook. */
+    public static void tick() {
+        if (!NickHiderConfig.enabled
+                || (!NickHiderConfig.useRealSkinForSelf && !NickHiderConfig.useOwnSkinForAll)) {
+            return;
+        }
 
         Minecraft minecraft = Minecraft.getInstance();
-        ClientPlayerEntity self = minecraft.player;
-        boolean local = player == self || ClientAccess.isLocal(player.getUuid());
-        if (local) {
-            if (NickHiderConfig.useRealSkinForSelf) return original;
-            return NickHiderConfig.hideSkins ? HIDDEN_SKIN : original;
+        GameProfile profile = minecraft.getSession().getProfile();
+        if (profile == null || profile.getId() == null) return;
+
+        UUID id = profile.getId();
+        if (!id.equals(requestedProfile)) {
+            synchronized (SkinPolicy.class) {
+                if (!id.equals(requestedProfile)) {
+                    requestedProfile = id;
+                    accountSkin = null;
+                    nextRequestNanos = 0L;
+                    requestInFlight = false;
+                }
+            }
         }
 
-        if (NickHiderConfig.useOwnSkinForAll) {
-            Identifier own = authenticatedSkin();
-            return own != null ? own : original;
+        if (accountSkin != null || requestInFlight || System.nanoTime() < nextRequestNanos) return;
+
+        synchronized (SkinPolicy.class) {
+            if (accountSkin != null || requestInFlight || System.nanoTime() < nextRequestNanos) return;
+            requestInFlight = true;
+            nextRequestNanos = System.nanoTime() + RETRY_NANOS;
         }
-        if (NickHiderConfig.hideSkins) return HIDDEN_SKIN;
-        if (NickHiderConfig.hideNpcSkins && !ClientAccess.isListed(player.getUuid())) {
-            return HIDDEN_SKIN;
+
+        try {
+            // OneConfig injects this legacy compatibility method into the 1.8.9 SkinManager.
+            minecraft.getSkinManager().getOrLoad(profile).whenComplete((skin, failure) -> {
+                if (!id.equals(requestedProfile)) return;
+                requestInFlight = false;
+                if (failure == null && skin != null) {
+                    Identifier texture = skin.texture();
+                    if (texture != null) accountSkin = texture;
+                }
+            });
+        } catch (Throwable ignored) {
+            requestInFlight = false;
         }
-        return original;
+    }
+
+    public static Identifier forPlayer(ClientPlayerEntity player, Identifier original) {
+        if (!NickHiderConfig.enabled || player == null) return original;
+        boolean local = ClientAccess.isLocal(player.getUuid());
+        return chooseSkin(local, player.getUuid(), original);
     }
 
     public static Identifier forProfile(GameProfile profile, Identifier original) {
-        if (BYPASS.get() || profile == null) return original;
-        boolean local = ClientAccess.isLocal(profile.getId());
+        if (!NickHiderConfig.enabled || profile == null) return original;
+        return chooseSkin(ClientAccess.isLocal(profile.getId()), profile.getId(), original);
+    }
+
+    private static Identifier chooseSkin(boolean local, UUID playerId, Identifier original) {
+        Identifier ownSkin = accountSkin;
+
         if (local) {
-            if (NickHiderConfig.useRealSkinForSelf) return original;
+            // Do not substitute Steve for the logged-in account when its real-skin option is on.
+            if (NickHiderConfig.useRealSkinForSelf) return ownSkin != null ? ownSkin : original;
             return NickHiderConfig.hideSkins ? HIDDEN_SKIN : original;
         }
 
-        if (NickHiderConfig.useOwnSkinForAll) {
-            Identifier own = authenticatedSkin();
-            return own != null ? own : original;
-        }
+        if (NickHiderConfig.useOwnSkinForAll) return ownSkin != null ? ownSkin : original;
         if (NickHiderConfig.hideSkins) return HIDDEN_SKIN;
-        if (NickHiderConfig.hideNpcSkins && !ClientAccess.isListed(profile.getId())) {
-            return HIDDEN_SKIN;
-        }
+        if (NickHiderConfig.hideNpcSkins && !ClientAccess.isListed(playerId)) return HIDDEN_SKIN;
         return original;
-    }
-
-    /**
-     * Reads the authenticated account's real texture through the normal vanilla getter once
-     * per second. The bypass prevents this policy hook from recursing into itself.
-     */
-    private static Identifier authenticatedSkin() {
-        long now = System.nanoTime();
-        Identifier cached = localSkin;
-        if (cached != null && now < nextLocalSkinRefresh) return cached;
-
-        synchronized (SkinPolicy.class) {
-            now = System.nanoTime();
-            if (localSkin != null && now < nextLocalSkinRefresh) return localSkin;
-
-            ClientPlayerEntity player = Minecraft.getInstance().player;
-            if (player == null) return localSkin;
-
-            BYPASS.set(true);
-            try {
-                localSkin = player.getSkinTextureLocation();
-                nextLocalSkinRefresh = now + LOCAL_SKIN_CACHE_NANOS;
-                return localSkin;
-            } finally {
-                BYPASS.set(false);
-            }
-        }
     }
 }

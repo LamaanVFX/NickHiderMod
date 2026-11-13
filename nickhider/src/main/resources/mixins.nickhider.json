@@ -5,8 +5,8 @@
   "refmap": "mixins.nickhider.refmap.json",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "MixinTextRenderer",
     "MixinAbstractClientPlayerEntity",
+    "MixinChatComponent",
     "MixinEntityRenderer",
     "MixinPlayerTabOverlay",
     "MixinPlayerInfo"

@@ -2,7 +2,6 @@ package org.polyfrost.nickhider.util;
 
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.entity.living.player.ClientPlayerEntity;
 import net.minecraft.client.network.PlayerInfo;
 
 import java.util.ArrayList;
@@ -14,93 +13,104 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Cached player/session access for the 1.8.9 client.
+ * A small immutable snapshot of the active session and server tab roster.
  *
- * No reflection is used here. The previous version walked class hierarchies and invoked
- * reflective methods from text and skin rendering, adding avoidable work to hot render paths.
+ * Refreshes are called from the local player's tick, never from text/skin render hooks. Render
+ * callbacks only read volatile snapshot fields and perform constant-time UUID lookups.
  */
 public final class ClientAccess {
     private static final long REFRESH_NANOS = 1_000_000_000L;
 
     private static volatile Snapshot snapshot = Snapshot.EMPTY;
-    private static volatile long nextRefreshNanos;
+    private static long nextRefreshNanos;
+    private static long nextGeneration;
 
     private ClientAccess() {
     }
 
-    public static Snapshot snapshot() {
+    /** Called once per local-player tick; the actual roster scan runs at most once per second. */
+    public static void refreshIfDue() {
         long now = System.nanoTime();
-        Snapshot current = snapshot;
-        if (now < nextRefreshNanos) return current;
+        if (now < nextRefreshNanos) return;
 
         synchronized (ClientAccess.class) {
             now = System.nanoTime();
-            if (now < nextRefreshNanos) return snapshot;
+            if (now < nextRefreshNanos) return;
 
             Minecraft minecraft = Minecraft.getInstance();
-            ClientPlayerEntity self = minecraft.player;
-            if (self == null) {
-                snapshot = Snapshot.EMPTY;
-                nextRefreshNanos = now + REFRESH_NANOS;
-                return snapshot;
-            }
-
             GameProfile account = minecraft.getSession().getProfile();
-            UUID localId = account.getId();
-            String localName = account.getName();
-            List<PlayerIdentity> names = new ArrayList<>();
-            Set<UUID> listed = new HashSet<>();
+            UUID localId = account == null ? null : account.getId();
+            String localName = account == null ? null : account.getName();
 
-            if (localId != null) {
-                names.add(new PlayerIdentity(localName, localId, true));
-                listed.add(localId);
+            List<PlayerIdentity> players = new ArrayList<>();
+            Set<UUID> listedIds = new HashSet<>();
+            Set<String> listedNames = new HashSet<>();
+
+            if (localId != null) listedIds.add(localId);
+            if (localName != null && !localName.isEmpty()) {
+                players.add(new PlayerIdentity(localName, localId, true));
+                listedNames.add(localName.toLowerCase(java.util.Locale.ROOT));
             }
 
-            // OneClient/OneConfig's own 1.8.9 compatibility path uses this direct API.
-            Collection<PlayerInfo> online = minecraft.getNetworkHandler().getOnlinePlayers();
-            if (online != null) {
-                for (PlayerInfo info : online) {
-                    if (info == null) continue;
-                    GameProfile profile = info.getProfile();
-                    if (profile == null) continue;
-                    UUID id = profile.getId();
-                    String name = profile.getName();
-                    if (id != null) listed.add(id);
-                    if (name == null || name.isEmpty()) continue;
-                    if (localId != null && localId.equals(id)) continue;
-                    names.add(new PlayerIdentity(name, id, false));
+            // This is the direct 1.8.9 API used by OneConfig's own legacy compatibility code.
+            if (minecraft.getNetworkHandler() != null) {
+                Collection<PlayerInfo> online = minecraft.getNetworkHandler().getOnlinePlayers();
+                if (online != null) {
+                    for (PlayerInfo info : online) {
+                        if (info == null) continue;
+                        GameProfile profile = info.getProfile();
+                        if (profile == null) continue;
+
+                        UUID id = profile.getId();
+                        String name = profile.getName();
+                        if (id != null) listedIds.add(id);
+                        if (name == null || name.isEmpty()) continue;
+
+                        String normalized = name.toLowerCase(java.util.Locale.ROOT);
+                        if (!listedNames.add(normalized)) continue;
+                        players.add(new PlayerIdentity(name, id, localId != null && localId.equals(id)));
+                    }
                 }
             }
 
-            snapshot = new Snapshot(names, listed, localId);
+            snapshot = new Snapshot(players, listedIds, localId, ++nextGeneration);
             nextRefreshNanos = now + REFRESH_NANOS;
-            return snapshot;
         }
+    }
+
+    /** Read-only and allocation-free on render paths. */
+    public static Snapshot snapshot() {
+        return snapshot;
     }
 
     public static boolean isLocal(UUID id) {
         if (id == null) return false;
-        UUID local = snapshot().localId;
-        return id.equals(local);
+        return id.equals(snapshot.localId);
     }
 
     public static boolean isListed(UUID id) {
         if (id == null) return false;
-        return snapshot().listedIds.contains(id);
+        return snapshot.listedIds.contains(id);
     }
 
     public static final class Snapshot {
-        private static final Snapshot EMPTY =
-                new Snapshot(Collections.<PlayerIdentity>emptyList(), Collections.<UUID>emptySet(), null);
+        private static final Snapshot EMPTY = new Snapshot(
+                Collections.<PlayerIdentity>emptyList(),
+                Collections.<UUID>emptySet(),
+                null,
+                0L
+        );
 
         public final List<PlayerIdentity> players;
         public final Set<UUID> listedIds;
         public final UUID localId;
+        public final long generation;
 
-        private Snapshot(List<PlayerIdentity> players, Set<UUID> listedIds, UUID localId) {
+        private Snapshot(List<PlayerIdentity> players, Set<UUID> listedIds, UUID localId, long generation) {
             this.players = Collections.unmodifiableList(new ArrayList<>(players));
             this.listedIds = Collections.unmodifiableSet(new HashSet<>(listedIds));
             this.localId = localId;
+            this.generation = generation;
         }
     }
 

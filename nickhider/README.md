@@ -2,28 +2,34 @@
 
 Client-side name and skin privacy controls for OneClient's Minecraft 1.8.9 Ornithe profile. Settings use OneConfig v1.
 
-## Rendering hooks
+## Name rendering
 
-- Name replacement is applied in both OneClient text renderer paths, directly to PlayerTabOverlay profile-name drawing, and directly to the entity name-tag renderer.
-- Chat is covered by the two shared TextRenderer.drawLayer paths, including Argentum/OneClient's batched text path.
-- Player skins are handled in the in-world ClientPlayerEntity getter and the PlayerInfo getter used for tab-list faces.
+- Chat is rewritten once at ChatComponent.addMessage, traversing 1.8.9 Text/LiteralText siblings and translatable arguments. It does not run in the global font renderer.
+- Tab rows are rewritten at PlayerTabOverlay.getPlayerName(PlayerInfo), preserving the server's formatted rank/team prefix and suffix.
+- World nametags are rewritten at EntityRenderer.renderNameTag.
+- The name alias pattern is rebuilt from the cached server roster when it changes, on the local player's tick.
 
-## Performance
+## OneConfig master switch
 
-- No reflection, Class.forName, or reflective field/method lookup on the render path.
-- The roster and online UUID set refresh at most once per second.
-- The alias pattern is compiled at most once per second.
-- Render calls return the original string immediately when no name matches; no string buffer is allocated for non-matching text.
-- The local account's original skin texture is cached once per second and bypasses the replacement hook while it is read.
+- The root-level @MasterToggle field is the OneConfig mod-card master switch used by the RShift menu.
+- Turning Nick Hider off bypasses every name and skin hook without unloading mixins.
 
 ## Skin behavior
 
-- Use Real Skin For Self leaves the currently authenticated account's actual skin texture unchanged.
-- Use Own Skin For All uses that cached account skin for other player entities only.
+- Use Real Skin For Self resolves the authenticated session profile through OneConfig's legacy SkinManagerCompat API and applies that texture to the local player and local tab head.
+- Use Own Skin For All applies the same authenticated skin to other players only when enabled.
 - Hide Skins replaces other player textures with the vanilla Steve texture.
 - Hide NPC Skins replaces unlisted player/NPC textures when Hide Skins is disabled.
-- When replacement options are off, other players retain their original textures.
+- With replacement options off, other players retain their original skin texture.
+
+## Performance
+
+- No global TextRenderer mixin; ordinary UI text and non-name text do no Nick Hider work.
+- No reflection, Class.forName, or reflective field/method lookup.
+- Player roster refresh is rate-limited to once per second and performed from the local player tick.
+- Alias regex compilation occurs only when roster or settings change.
+- Chat messages are transformed once on receipt, tab rows only while the tab is drawn, and nametags only when visible.
 
 ## Build
 
-The repository workflow builds with Temurin JDK 25 and Gradle 9.6.1. Mixin's legacy annotation processor is enabled to generate the runtime refmap required for the legacy 1.8.9 targets.
+The repository workflow builds with Temurin JDK 25 and Gradle 9.6.1. Mixin's legacy annotation processor generates the runtime refmap for 1.8.9 targets.
