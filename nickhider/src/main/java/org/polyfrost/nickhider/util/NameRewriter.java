@@ -113,18 +113,8 @@ public final class NameRewriter {
         if (custom == null || custom.trim().isEmpty()) custom = "Player";
         custom = custom.trim();
 
-        String prefix = "";
-        String suffix = "";
-        String configured = NickHiderConfig.prefixAndSuffix;
-        if (configured != null && !configured.isEmpty()) {
-            int separator = configured.indexOf('|');
-            if (separator >= 0) {
-                prefix = configured.substring(0, separator);
-                suffix = configured.substring(separator + 1);
-            } else {
-                prefix = configured;
-            }
-        }
+        String prefix = NickHiderConfig.prefix == null ? "" : NickHiderConfig.prefix;
+        String suffix = NickHiderConfig.suffix == null ? "" : NickHiderConfig.suffix;
         return prefix + custom + suffix;
     }
 
