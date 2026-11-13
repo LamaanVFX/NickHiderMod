@@ -45,7 +45,18 @@ jobs:
         run: |
           set -euo pipefail
           find build/libs -maxdepth 1 -type f -name '*.jar' -print
-          test -n "$(find build/libs -maxdepth 1 -type f -name '*1.8.9-ornithe*.jar' ! -name '*sources.jar' ! -name '*dev.jar' -print -quit)"
+          jar_file="$(find build/libs -maxdepth 1 -type f -name '*1.8.9-ornithe*.jar' ! -name '*sources.jar' ! -name '*dev.jar' -print -quit)"
+          test -n "$jar_file"
+          jar tf "$jar_file" | grep -q '^mixins.nickhider.refmap.json
+      - name: Upload JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NickHider-Minecraft-1.8.9-Ornithe
+          path: nickhider/build/libs/*1.8.9-ornithe*.jar
+          if-no-files-found: error
+          retention-days: 30
+
+          jar tf "$jar_file" | grep -q 'org/polyfrost/nickhider/mixin/MixinPlayerTabOverlay.class'
 
       - name: Upload JAR artifact
         uses: actions/upload-artifact@v4

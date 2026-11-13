@@ -2,10 +2,14 @@
   "required": true,
   "minVersion": "0.8",
   "package": "org.polyfrost.nickhider.mixin",
+  "refmap": "mixins.nickhider.refmap.json",
   "compatibilityLevel": "JAVA_25",
   "client": [
     "MixinTextRenderer",
-    "MixinAbstractClientPlayerEntity"
+    "MixinAbstractClientPlayerEntity",
+    "MixinEntityRenderer",
+    "MixinPlayerTabOverlay",
+    "MixinPlayerInfo"
   ],
   "injectors": {
     "defaultRequire": 1

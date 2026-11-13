@@ -61,6 +61,8 @@ val ploceus = extensions.getByType<PloceusGradleExtensionApi>().apply {
 }
 val loom = extensions.getByType<LoomGradleExtensionAPI>()
 loom.mixin {
+    // Generate the refmap so legacy 1.8.9 annotation string targets resolve at runtime.
+    useLegacyMixinAp = true
     defaultRefmapName.set("mixins.$modId.refmap.json")
 }
 loom.runs.configureEach {
@@ -96,6 +98,7 @@ dependencies {
     }
 
     implementation("org.jetbrains.kotlin:kotlin-stdlib:$kotlinVersion")
+    compileOnly("io.github.llamalad7:mixinextras-common:0.5.4")
     annotationProcessor("io.github.llamalad7:mixinextras-common:0.5.4")
 }
 
