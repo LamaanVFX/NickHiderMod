@@ -25,7 +25,7 @@ public final class NickHiderConfig extends Config {
 
     @Text(title = "Custom Name", category = "Name Hiding", subcategory = "General",
             placeholder = "Enter replacement name")
-    public static String customName = "TenshiiKillorhAHa";
+    public static String customName = "";
 
     @Text(title = "Prefix", category = "Name Hiding", subcategory = "Prefix And Suffix",
             placeholder = "Optional prefix")
