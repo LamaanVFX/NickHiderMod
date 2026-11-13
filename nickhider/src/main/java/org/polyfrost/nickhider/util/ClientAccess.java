@@ -34,7 +34,8 @@ public final class ClientAccess {
         Object entry = invoke(player, "getPlayerListEntry");
         Object texture = entry == null ? null : invoke(entry, "getSkinTexture");
         if (texture != null) return texture;
-        return invoke(player, "getSkinTexture");
+        Object direct = invoke(player, "getSkinTextureLocation");
+        return direct != null ? direct : invoke(player, "getSkinTexture");
     }
 
     /** Resolve the version-specific default skin helper without hard-coding a game package. */
@@ -116,28 +117,13 @@ public final class ClientAccess {
             try { handler = readField(Minecraft.getInstance(), "networkHandler", "netHandler"); }
             catch (Throwable ignored) { }
         }
-        if (handler == null) return Collections.emptyList();
 
-        Object list = invokeAny(handler, "getPlayerList", "getOnlinePlayers");
-        if (list == null) return Collections.emptyList();
-
-        List<?> values;
+        List<PlayerIdentity> result = new ArrayList<>();
+        Object list = handler == null ? null : invokeAny(handler, "getPlayerList", "getOnlinePlayers");
         if (list instanceof Collection<?>) {
-            values = new ArrayList<>((Collection<?>) list);
+            for (Object entry : (Collection<?>) list) addIdentity(result, entry, local);
         } else if (list instanceof java.util.Map<?, ?>) {
-            values = new ArrayList<>(((java.util.Map<?, ?>) list).values());
-        } else {
-            return Collections.emptyList();
-        }
-
-        List<PlayerIdentity> result = new ArrayList<>(values.size() + 1);
-        for (Object entry : values) {
-            Object profile = invokeAny(entry, "getProfile", "getGameProfile");
-            String name = profile == null ? nameOf(entry) : nameOf(profile);
-            UUID id = profile == null ? uuidOf(entry) : uuidOf(profile);
-            if (name != null && !name.isEmpty()) {
-                result.add(new PlayerIdentity(name, id, isLocalIdentity(name, id, local)));
-            }
+            for (Object entry : ((java.util.Map<?, ?>) list).values()) addIdentity(result, entry, local);
         }
 
         // Include loaded player entities too: Hypixel NPCs can be represented as fake player entities.
@@ -162,6 +148,15 @@ public final class ClientAccess {
             result.add(new PlayerIdentity(ownName, ownId, true));
         }
         return result;
+    }
+
+    private static void addIdentity(List<PlayerIdentity> result, Object entry, Object local) {
+        Object profile = invokeAny(entry, "getProfile", "getGameProfile");
+        String name = profile == null ? nameOf(entry) : nameOf(profile);
+        UUID id = profile == null ? uuidOf(entry) : uuidOf(profile);
+        if (name != null && !name.isEmpty() && !contains(result, name)) {
+            result.add(new PlayerIdentity(name, id, isLocalIdentity(name, id, local)));
+        }
     }
 
     public static boolean isListed(Object player) {
