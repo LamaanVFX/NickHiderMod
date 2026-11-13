@@ -47,9 +47,6 @@ public final class NickHiderConfig extends Config {
     @Switch(title = "Use Real Skin For Self", category = "Skin Hiding", subcategory = "General")
     public static boolean useRealSkinForSelf = true;
 
-    @Switch(title = "Hide Hypixel Lobby ID", category = "Other", subcategory = "General")
-    public static boolean hideHypixelLobbyId = true;
-
     private NickHiderConfig() {
         super("nickhider.json", "Nick Hider", Category.OTHER);
     }
