@@ -163,14 +163,44 @@ public final class ClientAccess {
         }
     }
 
+    /**
+     * Tests membership in the server's actual player list, not the broader world-player roster
+     * used by name replacement. This distinction lets Hide NPC Skins target NPCs only.
+     */
     public static boolean isListed(Object player) {
-        UUID id = uuidOf(player);
-        String name = nameOf(player);
-        for (PlayerIdentity identity : onlinePlayers()) {
-            if (id != null && id.equals(identity.uuid)) return true;
-            if (name != null && name.equalsIgnoreCase(identity.name)) return true;
+        if (player == null) return false;
+        if (isLocalPlayer(player)) return true;
+
+        UUID playerId = uuidOf(player);
+        String playerName = nameOf(player);
+        Object local = localPlayer();
+        Object handler = invokeAny(local, "getNetworkHandler", "getNetHandler");
+        if (handler == null) {
+            try { handler = readField(Minecraft.getInstance(), "networkHandler", "netHandler"); }
+            catch (Throwable ignored) { }
         }
-        return invoke(player, "getPlayerListEntry") != null;
+
+        Object entries = handler == null ? null : invokeAny(handler, "getOnlinePlayers", "getPlayerList");
+        if (entries instanceof Collection<?>) {
+            for (Object entry : (Collection<?>) entries) {
+                if (matchesProfile(entry, playerId, playerName)) return true;
+            }
+        } else if (entries instanceof java.util.Map<?, ?>) {
+            for (Object entry : ((java.util.Map<?, ?>) entries).values()) {
+                if (matchesProfile(entry, playerId, playerName)) return true;
+            }
+        }
+
+        // A real remote player normally has a server PlayerListEntry; fake NPC entities generally do not.
+        return invokeAny(player, "getPlayerListEntry", "getPlayerInfo") != null;
+    }
+
+    private static boolean matchesProfile(Object entry, UUID playerId, String playerName) {
+        Object profile = invokeAny(entry, "getProfile", "getGameProfile");
+        String listedName = profile == null ? nameOf(entry) : nameOf(profile);
+        UUID listedId = profile == null ? uuidOf(entry) : uuidOf(profile);
+        if (playerId != null && listedId != null && playerId.equals(listedId)) return true;
+        return playerName != null && listedName != null && playerName.equalsIgnoreCase(listedName);
     }
 
     private static boolean isLocalIdentity(String name, UUID id, Object local) {
