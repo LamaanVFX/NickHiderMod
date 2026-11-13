@@ -15,7 +15,7 @@ import java.util.UUID;
 /**
  * A small immutable snapshot of the active session and server tab roster.
  *
- * Refreshes are called from the local player's tick, never from text/skin render hooks. Render
+ * Refreshes are called from the local-player tick, never from text/skin render hooks. Render
  * callbacks only read volatile snapshot fields and perform constant-time UUID lookups.
  */
 public final class ClientAccess {
@@ -73,7 +73,7 @@ public final class ClientAccess {
                 }
             }
 
-            snapshot = new Snapshot(players, listedIds, localId, ++nextGeneration);
+            snapshot = new Snapshot(players, listedIds, localId, localName, ++nextGeneration);
             nextRefreshNanos = now + REFRESH_NANOS;
         }
     }
@@ -98,18 +98,22 @@ public final class ClientAccess {
                 Collections.<PlayerIdentity>emptyList(),
                 Collections.<UUID>emptySet(),
                 null,
+                null,
                 0L
         );
 
         public final List<PlayerIdentity> players;
         public final Set<UUID> listedIds;
         public final UUID localId;
+        public final String localName;
         public final long generation;
 
-        private Snapshot(List<PlayerIdentity> players, Set<UUID> listedIds, UUID localId, long generation) {
+        private Snapshot(List<PlayerIdentity> players, Set<UUID> listedIds, UUID localId,
+                         String localName, long generation) {
             this.players = Collections.unmodifiableList(new ArrayList<>(players));
             this.listedIds = Collections.unmodifiableSet(new HashSet<>(listedIds));
             this.localId = localId;
+            this.localName = localName;
             this.generation = generation;
         }
     }
