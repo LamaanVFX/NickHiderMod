@@ -39,24 +39,16 @@ jobs:
         working-directory: nickhider
         run: gradle --no-daemon clean build
 
-      - name: Verify distributable JAR
+      - name: Verify distributable JAR and mixin metadata
         working-directory: nickhider
         shell: bash
         run: |
           set -euo pipefail
-          find build/libs -maxdepth 1 -type f -name '*.jar' -print
           jar_file="$(find build/libs -maxdepth 1 -type f -name '*1.8.9-ornithe*.jar' ! -name '*sources.jar' ! -name '*dev.jar' -print -quit)"
           test -n "$jar_file"
-          jar tf "$jar_file" | grep -q '^mixins.nickhider.refmap.json
-      - name: Upload JAR artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: NickHider-Minecraft-1.8.9-Ornithe
-          path: nickhider/build/libs/*1.8.9-ornithe*.jar
-          if-no-files-found: error
-          retention-days: 30
-
+          jar tf "$jar_file" | grep -q '^mixins.nickhider.refmap.json$'
           jar tf "$jar_file" | grep -q 'org/polyfrost/nickhider/mixin/MixinPlayerTabOverlay.class'
+          jar tf "$jar_file" | grep -q 'org/polyfrost/nickhider/mixin/MixinPlayerInfo.class'
 
       - name: Upload JAR artifact
         uses: actions/upload-artifact@v4
