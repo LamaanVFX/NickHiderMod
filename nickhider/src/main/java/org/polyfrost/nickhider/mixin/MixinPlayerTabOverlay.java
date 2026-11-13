@@ -9,23 +9,23 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
- * Rewrites the final row name returned by the vanilla tab overlay. Redirecting this call rather
- * than GameProfile.getName() preserves the server's team formatting, rank prefix and suffix.
+ * Rewrites the final display string returned for a tab row. In the 1.8.9 Feather mappings the
+ * row helper is named getDisplayName(PlayerInfo); it includes the server team/rank formatting.
  */
 @Mixin(PlayerTabOverlay.class)
 public abstract class MixinPlayerTabOverlay {
-    @Invoker("getPlayerName")
-    protected abstract String nickhider$invokeGetPlayerName(PlayerInfo info);
+    @Invoker("getDisplayName")
+    protected abstract String nickhider$invokeGetDisplayName(PlayerInfo info);
 
     @Redirect(
             method = "render",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/client/gui/overlay/PlayerTabOverlay;getPlayerName(Lnet/minecraft/client/network/PlayerInfo;)Ljava/lang/String;"
+                    target = "Lnet/minecraft/client/gui/overlay/PlayerTabOverlay;getDisplayName(Lnet/minecraft/client/network/PlayerInfo;)Ljava/lang/String;"
             )
     )
     private String nickhider$rewriteTabRow(PlayerTabOverlay overlay, PlayerInfo info) {
-        String original = ((MixinPlayerTabOverlay) (Object) overlay).nickhider$invokeGetPlayerName(info);
+        String original = ((MixinPlayerTabOverlay) (Object) overlay).nickhider$invokeGetDisplayName(info);
         return NameRewriter.rewriteDisplayText(original);
     }
 }

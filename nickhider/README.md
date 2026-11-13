@@ -4,10 +4,10 @@ Client-side name and skin privacy controls for OneClient's Minecraft 1.8.9 Ornit
 
 ## Name rendering
 
-- Chat is rewritten once at ChatComponent.addMessage, traversing 1.8.9 Text/LiteralText siblings and translatable arguments. It does not run in the global font renderer.
-- Tab rows are rewritten at PlayerTabOverlay.getPlayerName(PlayerInfo), preserving the server's formatted rank/team prefix and suffix.
+- Chat is rewritten once at the legacy ChatGui.addMessage(Text, int) entry point, traversing 1.8.9 Text/LiteralText siblings and translatable arguments.
+- Tab rows are rewritten at PlayerTabOverlay.getDisplayName(PlayerInfo), preserving the server's formatted rank/team prefix and suffix.
 - World nametags are rewritten at EntityRenderer.renderNameTag.
-- The name alias pattern is rebuilt from the cached server roster when it changes, on the local player's tick.
+- The alias pattern is rebuilt from the cached server roster only when the roster or settings change.
 
 ## OneConfig master switch
 
@@ -24,10 +24,10 @@ Client-side name and skin privacy controls for OneClient's Minecraft 1.8.9 Ornit
 
 ## Performance
 
-- No global TextRenderer mixin; ordinary UI text and non-name text do no Nick Hider work.
+- No global TextRenderer mixin; ordinary UI text and unrelated text rendering do no Nick Hider work.
 - No reflection, Class.forName, or reflective field/method lookup.
-- Player roster refresh is rate-limited to once per second and performed from the local player tick.
-- Alias regex compilation occurs only when roster or settings change.
+- Roster refresh and skin lookup are driven by OneConfig's TickEvent.End. The roster refresh is rate-limited to once per second.
+- Alias regex compilation occurs only when the roster or settings change.
 - Chat messages are transformed once on receipt, tab rows only while the tab is drawn, and nametags only when visible.
 
 ## Build

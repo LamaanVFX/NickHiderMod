@@ -1,6 +1,6 @@
 package org.polyfrost.nickhider.mixin;
 
-import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.gui.chat.ChatGui;
 import net.minecraft.text.Text;
 import org.polyfrost.nickhider.util.NameRewriter;
 import org.spongepowered.asm.mixin.Mixin;
@@ -8,14 +8,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
- * Rewrites incoming chat Text trees once when they enter the chat history. This covers literal
- * text, nested siblings, and string/Text arguments in translatable messages without intercepting
- * unrelated UI text or running a regex from every font draw.
+ * Rewrites incoming chat Text trees once when they enter the legacy ChatGui history.
+ * This is the OneClient/Feather 1.8.9 ChatGui.addMessage(Text, int) path.
  */
-@Mixin(ChatComponent.class)
+@Mixin(ChatGui.class)
 public abstract class MixinChatComponent {
     @ModifyVariable(
-            method = "addMessage(Lnet/minecraft/text/Text;IIZ)V",
+            method = "addMessage(Lnet/minecraft/text/Text;I)V",
             at = @At("HEAD"),
             argsOnly = true,
             ordinal = 0
