@@ -1,6 +1,6 @@
 package org.polyfrost.nickhider.mixin;
 
-import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.entity.living.player.ClientPlayerEntity;
 import net.minecraft.resource.Identifier;
 import org.polyfrost.nickhider.config.NickHiderConfig;
 import org.polyfrost.nickhider.util.ClientAccess;
@@ -11,16 +11,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.UUID;
 
-/** Applies the skin policy to the in-world player renderer without changing profiles or server data. */
-@Mixin(AbstractClientPlayerEntity.class)
+/** Applies skin policy to the 1.8.9 Feather-mapped client player entity. */
+@Mixin(ClientPlayerEntity.class)
 public abstract class MixinAbstractClientPlayerEntity {
-    @Inject(method = "getSkinTexture", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getSkinTextureLocation", at = @At("HEAD"), cancellable = true)
     private void nickhider$selectRenderedSkin(CallbackInfoReturnable<Identifier> cir) {
         Object player = this;
         boolean self = ClientAccess.isLocalPlayer(player);
         UUID uuid = ClientAccess.uuidOf(player);
 
         if (self) {
+            // Never replace the authenticated account's real skin when this option is enabled.
             if (NickHiderConfig.useRealSkinForSelf) return;
             if (NickHiderConfig.hideSkins) {
                 Identifier fallback = ClientAccess.defaultSkinTexture(uuid);
@@ -29,6 +30,7 @@ public abstract class MixinAbstractClientPlayerEntity {
             return;
         }
 
+        // This is intentionally separate from Hide Skins: it is the explicit global substitution.
         if (NickHiderConfig.useOwnSkinForAll) {
             Object ownTexture = ClientAccess.localSkinTexture();
             if (ownTexture instanceof Identifier) cir.setReturnValue((Identifier) ownTexture);
