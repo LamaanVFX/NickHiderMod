@@ -44,12 +44,14 @@ public final class ClientAccess {
         String[] helpers = {
                 "net.minecraft.client.util.DefaultSkinHelper",
                 "net.minecraft.client.resources.DefaultPlayerSkin",
-                "net.minecraft.client.util.DefaultPlayerSkin"
+                "net.minecraft.client.util.DefaultPlayerSkin",
+                "net.minecraft.client.resource.skin.DefaultPlayerSkin",
+                "net.minecraft.client.resource.skin.DefaultSkinHelper"
         };
         for (String helperName : helpers) {
             try {
                 Class<?> helper = Class.forName(helperName);
-                for (String methodName : new String[] {"getTexture", "getDefaultSkin"}) {
+                for (String methodName : new String[] {"getTexture", "getDefaultSkin", "getSkinTexture", "get"}) {
                     try {
                         Method method = helper.getDeclaredMethod(methodName, UUID.class);
                         method.setAccessible(true);
@@ -59,7 +61,9 @@ public final class ClientAccess {
                 }
             } catch (Throwable ignored) { }
         }
-        return null;
+        // The 1.8.9 fallback is a bundled vanilla Steve skin. This guarantees Hide Skins
+        // still works if a platform-specific default-skin helper cannot be found reflectively.
+        return new Identifier("textures/entity/steve.png");
     }
 
     public static boolean isLocalPlayer(Object candidate) {
