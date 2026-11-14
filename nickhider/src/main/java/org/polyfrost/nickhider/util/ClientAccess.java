@@ -52,7 +52,6 @@ public final class ClientAccess {
                 listedNames.add(localName.toLowerCase(java.util.Locale.ROOT));
             }
 
-            // This is the direct 1.8.9 API used by OneConfig's own legacy compatibility code.
             if (minecraft.getNetworkHandler() != null) {
                 Collection<PlayerInfo> online = minecraft.getNetworkHandler().getOnlinePlayers();
                 if (online != null) {
@@ -86,17 +85,25 @@ public final class ClientAccess {
 
     public static boolean isLocal(UUID id) {
         if (id == null) return false;
+        GameProfile account = Minecraft.getInstance().getSession().getProfile();
+        if (account != null && id.equals(account.getId())) return true;
         return id.equals(snapshot.localId);
     }
 
-    /** UUID is preferred, but the session name is a fallback for server-side profile variants. */
+    /** UUID is preferred, but the account name handles servers that send a different profile UUID. */
     public static boolean isLocal(GameProfile profile) {
-        return profile != null
-                && (isLocal(profile.getId()) || isLocalName(profile.getName()));
+        if (profile == null) return false;
+        GameProfile account = Minecraft.getInstance().getSession().getProfile();
+        if (account != null) {
+            if (account.getId() != null && account.getId().equals(profile.getId())) return true;
+            if (equalsName(account.getName(), profile.getName())) return true;
+        }
+        return isLocal(profile.getId()) || isLocalName(profile.getName());
     }
 
     public static boolean isLocalName(String name) {
-        return equalsName(name, snapshot.localName);
+        GameProfile account = Minecraft.getInstance().getSession().getProfile();
+        return (account != null && equalsName(account.getName(), name)) || equalsName(name, snapshot.localName);
     }
 
     private static boolean equalsName(String left, String right) {
