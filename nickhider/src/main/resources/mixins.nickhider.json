@@ -12,7 +12,8 @@
     "MixinEntityDisplayName",
     "MixinMellowExtendedStatsTabOverlay",
     "MixinPlayerTabOverlay",
-    "MixinPlayerInfo"
+    "MixinPlayerInfo",
+    "MixinGameGuiTitle"
   ],
   "injectors": {
     "defaultRequire": 1
