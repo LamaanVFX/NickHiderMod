@@ -110,7 +110,6 @@ public final class HypixelNickCapture {
 
                 if (!pageCandidate) continue;
                 inspectBookValue(value);
-                if (!activeNick.isEmpty()) return;
             }
         }
     }
@@ -156,7 +155,7 @@ public final class HypixelNickCapture {
                 for (int i = 0; i < Math.min(count, 64); i++) {
                     Object page = pageMethod.invoke(value, i);
                     if (page != null) processNotice(page.toString());
-                    if (!activeNick.isEmpty()) return;
+                    // Continue through all pages: a later page may contain an updated /nick value.
                 }
             } catch (Throwable ignored) {
                 // The serialized NBTTagList string above remains a fallback.
@@ -222,7 +221,7 @@ public final class HypixelNickCapture {
         // Book pages are JSON chat components. Their visible text may be split over several
         // sibling components, so flatten every JSON "text" value before applying the notice regex.
         StringBuilder flattened = new StringBuilder(normalized);
-        Matcher jsonText = JSON_TEXT.matcher(raw);
+        Matcher jsonText = JSON_TEXT.matcher(normalized);
         while (jsonText.find()) {
             flattened.append(' ').append(unescapeJson(jsonText.group(1)));
         }
