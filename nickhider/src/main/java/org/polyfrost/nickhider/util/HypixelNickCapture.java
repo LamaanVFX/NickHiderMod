@@ -39,7 +39,7 @@ public final class HypixelNickCapture {
             Pattern.CASE_INSENSITIVE
     );
     private static final Pattern JSON_TEXT = Pattern.compile(
-            "\\\"text\\\"\\s*:\\s*\\\"((?:\\\\\\\\.|[^\\\"\\\\\\\\])*)\\\""
+            "\"text\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\""
     );
     private static final Pattern RESET_NICK = Pattern.compile(
             "(?i)(?:your\\s+)?(?:nick|nickname)\\s+(?:has\\s+been|was)\\s+(?:reset|removed)|"
