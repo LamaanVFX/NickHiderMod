@@ -3,10 +3,6 @@ package org.polyfrost.nickhider.util;
 import com.mojang.authlib.GameProfile;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.text.LiteralText;
-import net.minecraft.text.Text;
-import net.minecraft.text.TranslatableText;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -40,10 +36,6 @@ public final class HypixelNickCapture {
     );
     private static final Pattern JSON_TEXT = Pattern.compile(
             "\"text\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\""
-    );
-    private static final Pattern RESET_NICK = Pattern.compile(
-            "(?i)(?:your\\s+)?(?:nick|nickname)\\s+(?:has\\s+been|was)\\s+(?:reset|removed)|"
-                    + "you\\s+are\\s+no\\s+longer\\s+nicked|nickname\\s+cleared"
     );
 
     private static final Object LOCK = new Object();
@@ -79,8 +71,6 @@ public final class HypixelNickCapture {
 
         tick();
         Class<?> type = screen.getClass();
-        boolean bookLike = type.getName().toLowerCase(Locale.ROOT).contains("book");
-
         for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
             Field[] fields;
             try {
@@ -103,27 +93,18 @@ public final class HypixelNickCapture {
 
                 String fieldName = field.getName().toLowerCase(Locale.ROOT);
                 String valueType = value.getClass().getName().toLowerCase(Locale.ROOT);
-                boolean pageCandidate = bookLike
-                        || fieldName.contains("book")
+                // Inspect only direct fields of the newly opened screen. This also tolerates
+                // mapping changes to GuiScreenBook/BookScreen and NBTTagList field names.
+                boolean plausibleBookData = fieldName.contains("book")
                         || fieldName.contains("page")
-                        || valueType.contains("nbttaglist");
-
-                if (!pageCandidate) continue;
-                inspectBookValue(value);
+                        || valueType.contains("nbt")
+                        || valueType.contains("itemstack")
+                        || value instanceof CharSequence;
+                if (plausibleBookData || value.toString().contains("generated a random username")) {
+                    inspectBookValue(value);
+                }
             }
         }
-    }
-
-    /**
-     * Captures the Hypixel setup notice from server chat as a secondary path. The raw component is
-     * inspected before Nick Hider rewrites it, so the captured name is available immediately.
-     */
-    public static void observeChat(Text message) {
-        if (message == null) return;
-        tick();
-        StringBuilder text = new StringBuilder(128);
-        appendText(message, text, 0);
-        processNotice(text.toString());
     }
 
     public static String currentNick() {
@@ -187,26 +168,6 @@ public final class HypixelNickCapture {
         return null;
     }
 
-    private static void appendText(Text text, StringBuilder out, int depth) {
-        if (text == null || depth > 64) return;
-
-        if (text instanceof LiteralText) {
-            out.append(((LiteralText) text).getRawString()).append(' ');
-        } else if (text instanceof TranslatableText) {
-            Object[] args = ((TranslatableText) text).getArgs();
-            if (args != null) {
-                for (Object arg : args) {
-                    if (arg instanceof Text) appendText((Text) arg, out, depth + 1);
-                    else if (arg instanceof String) out.append(arg).append(' ');
-                }
-            }
-        }
-
-        for (Object sibling : text.getSiblings()) {
-            if (sibling instanceof Text) appendText((Text) sibling, out, depth + 1);
-        }
-    }
-
     private static void processNotice(String raw) {
         if (raw == null || raw.isEmpty()) return;
 
@@ -226,12 +187,6 @@ public final class HypixelNickCapture {
             flattened.append(' ').append(unescapeJson(jsonText.group(1)));
         }
         normalized = flattened.toString().replaceAll("(?i)§[0-9A-FK-OR]", " ");
-
-        Matcher reset = RESET_NICK.matcher(normalized);
-        if (reset.find()) {
-            clearCurrentNick();
-            return;
-        }
 
         Matcher matcher = GENERATED_NICK.matcher(normalized);
         if (!matcher.find()) return;
@@ -266,19 +221,6 @@ public final class HypixelNickCapture {
             NICKS_BY_ACCOUNT.put(key, nick);
             activeAccount = accountId;
             activeNick = nick;
-            persistStorage();
-        }
-    }
-
-    private static void clearCurrentNick() {
-        GameProfile account = currentAccount();
-        if (account == null || account.getId() == null) return;
-
-        synchronized (LOCK) {
-            loadStorageOnce();
-            NICKS_BY_ACCOUNT.remove(account.getId().toString());
-            activeAccount = account.getId();
-            activeNick = "";
             persistStorage();
         }
     }
