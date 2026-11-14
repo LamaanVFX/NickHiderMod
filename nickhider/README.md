@@ -6,9 +6,9 @@ Client-side name and skin privacy controls for OneClient's Minecraft 1.8.9 Ornit
 
 - Chat is rewritten once at the legacy ChatGui.addMessage(Text, int) entry point.
 - Vanilla tab rows are rewritten after PlayerTabOverlay has produced the formatted display name.
-- Mellow 7.1.3's extended tab list is handled at ExtendedStatsTabOverlay.getDisplayValue. Only a row whose PlayerInfo profile matches the authenticated session is modified. Enemy rows remain untouched so Mellow's denicked names stay visible.
-- The local account name is matched directly from Minecraft's current session and does not depend on the periodically refreshed player roster.
-- In-world names are rewritten at Entity.getDisplayName() while the local player's RendererLivingEntity.renderName method is active. This happens before string formatting/font rendering and does not use the global TextRenderer hook or a local-variable STORE injection.
+- Mellow 7.1.3's extended tab Name column is rewritten at ExtendedStatsTabOverlay.getColumnValue, column index 2. Only strings containing the authenticated local IGN are changed. Mellow's enemy denicks are untouched.
+- In-world player labels are rewritten at Entity.getDisplayName() only when the current entity is the local Minecraft player. Vanilla 1.8.9 Render.renderName obtains the overhead string from this component before formatting and drawing.
+- Local name replacement reads the active session profile directly and does not depend on a periodically refreshed roster or UUID match in the tab list.
 
 ## OneConfig master switch
 
@@ -25,10 +25,10 @@ Client-side name and skin privacy controls for OneClient's Minecraft 1.8.9 Ornit
 
 ## Performance
 
-- No global TextRenderer mixin.
-- The local alias is cached and rebuilt only when the session IGN or replacement settings change. It does not wait for a tick event or player-list refresh.
+- No global TextRenderer mixin or renderer-context wrapper.
+- The local alias regex is cached and rebuilt only when the session IGN or replacement settings change.
 - Other-player aliases are compiled only when the roster or settings change.
-- Chat components are transformed once on receipt; Mellow tab rows and entity names are changed only at their specific value-producing methods.
+- Chat components are transformed once on receipt; Mellow tab cells and local entity names are changed only at their specific value-producing methods.
 
 ## Build
 
