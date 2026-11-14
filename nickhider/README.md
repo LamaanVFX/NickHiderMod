@@ -4,11 +4,11 @@ Client-side name and skin privacy controls for OneClient's Minecraft 1.8.9 Ornit
 
 ## Name rendering
 
-- Chat is rewritten once at the legacy ChatGui.addMessage(Text, int) entry point, traversing 1.8.9 Text/LiteralText siblings and translatable arguments.
+- Chat is rewritten once at the legacy ChatGui.addMessage(Text, int) entry point.
 - Vanilla tab rows are rewritten after PlayerTabOverlay has produced the formatted display name.
-- Mellow 7.x's extended tab list is handled at ExtendedStatsTabOverlay.getDisplayValue. Nick Hider changes only the local player's name cell; enemy rows are returned untouched so Mellow's denicked real usernames stay visible.
-- Mellow's nick resolver is not queried and its aliases are never added to Nick Hider's replacement list.
-- In-world player nametags are handled in RendererLivingEntity's renderName path, which is distinct from the generic EntityRenderer.renderNameTag hook. The entity display component is rewritten only during that nametag render pass.
+- Mellow 7.x's extended tab list is handled at ExtendedStatsTabOverlay.getDisplayValue. Nick Hider changes only the local player's name column; enemy rows are returned untouched so Mellow's denicked real usernames stay visible.
+- Local-player detection uses the session UUID and falls back to the account name if a server supplies a different profile UUID.
+- In-world player nametags are rewritten at the local string value inside RendererLivingEntity.renderName, the final 1.8.9 living-entity name-tag path. This does not depend on a thread-local render wrapper or a global text-renderer hook.
 
 ## OneConfig master switch
 
