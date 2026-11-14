@@ -3,26 +3,48 @@ package org.polyfrost.nickhider.util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+
 /**
- * Render-thread scope used only while Minecraft renders a living entity's overhead name.
- * It prevents Nick Hider's font hook from touching chat, menus, scoreboards, or other players.
+ * Tracks which living entity is inside Minecraft's renderName() call.
+ * The scope is established by method HEAD/RETURN injections, avoiding competing WrapMethod
+ * chains with Mellow's own nametag renderer mixin.
  */
 public final class NametagRewriteContext {
+    private static final Object NO_ENTITY = new Object();
     private static final ThreadLocal<Entity> CURRENT = new ThreadLocal<>();
+    private static final ThreadLocal<Deque<Object>> PREVIOUS = new ThreadLocal<>();
 
     private NametagRewriteContext() {
     }
 
-    public static Entity enter(Entity entity) {
+    public static void enter(Entity entity) {
+        Deque<Object> stack = PREVIOUS.get();
+        if (stack == null) {
+            stack = new ArrayDeque<>();
+            PREVIOUS.set(stack);
+        }
+
         Entity previous = CURRENT.get();
+        stack.push(previous == null ? NO_ENTITY : previous);
         if (entity == null) CURRENT.remove();
         else CURRENT.set(entity);
-        return previous;
     }
 
-    public static void restore(Entity previous) {
-        if (previous == null) CURRENT.remove();
-        else CURRENT.set(previous);
+    public static void exit() {
+        Deque<Object> stack = PREVIOUS.get();
+        if (stack == null || stack.isEmpty()) {
+            CURRENT.remove();
+            PREVIOUS.remove();
+            return;
+        }
+
+        Object previous = stack.pop();
+        if (previous == NO_ENTITY) CURRENT.remove();
+        else CURRENT.set((Entity) previous);
+
+        if (stack.isEmpty()) PREVIOUS.remove();
     }
 
     public static boolean isLocalPlayer() {
