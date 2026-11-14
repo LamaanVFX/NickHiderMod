@@ -9,23 +9,23 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Rewrites the two stored HUD title strings immediately before Minecraft draws them.
+ * Rewrites the stored HUD title strings immediately before Minecraft draws them.
  *
- * This is intentionally performed at the HUD render boundary rather than relying on the
- * packet/setter path: Hypixel's duel victory subtitle is rendered from these stored fields.
- * Only local-account aliases are rewritten. Other title content remains unchanged.
+ * In the OneClient/Feather GameGui mapping, the 1.8.9 title fields are named
+ * "title" and "subtitle". Rewriting at render HEAD ensures the visible title/subtitle
+ * are covered regardless of which server packet path populated them.
  */
 @Mixin(GameGui.class)
 public abstract class MixinGameGuiTitle {
     @Shadow
-    private String displayedTitle;
+    private String title;
 
     @Shadow
-    private String displayedSubTitle;
+    private String subtitle;
 
     @Inject(method = "render", at = @At("HEAD"))
     private void nickhider$rewriteVisibleTitles(float tickDelta, CallbackInfo ci) {
-        this.displayedTitle = NameRewriter.rewriteLocalDisplayText(this.displayedTitle);
-        this.displayedSubTitle = NameRewriter.rewriteLocalDisplayText(this.displayedSubTitle);
+        this.title = NameRewriter.rewriteLocalDisplayText(this.title);
+        this.subtitle = NameRewriter.rewriteLocalDisplayText(this.subtitle);
     }
 }
