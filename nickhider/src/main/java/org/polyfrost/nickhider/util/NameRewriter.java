@@ -14,13 +14,13 @@ import java.util.regex.Pattern;
 /**
  * Cached name substitutions used only at the chat-component, tab-row and world-nametag hooks.
  *
- * The alias pattern is rebuilt on the client tick when the session roster, Mellow's resolved
- * nick aliases, or settings change. No regex is compiled from a render callback.
+ * The alias pattern is rebuilt on the client tick when the session roster or settings change.
+ * No regex is compiled from a render callback. Mellow's denicked enemy names are deliberately
+ * not added as aliases: Mellow's resolved names must remain visible in its extended tab list.
  */
 public final class NameRewriter {
     private static volatile AliasCache aliases = AliasCache.EMPTY;
     private static long cachedRosterGeneration = Long.MIN_VALUE;
-    private static long cachedMellowGeneration = Long.MIN_VALUE;
     private static boolean cachedEnabled;
     private static boolean cachedHideNames;
     private static boolean cachedHideSelf;
@@ -35,8 +35,6 @@ public final class NameRewriter {
     /** Called from OneConfig's tick event, not the render loop. */
     public static void refresh() {
         ClientAccess.Snapshot roster = ClientAccess.snapshot();
-        MellowNickBridge.refreshIfDue(roster);
-        long mellowGeneration = MellowNickBridge.generation();
 
         String custom = safe(NickHiderConfig.customName);
         String prefix = safe(NickHiderConfig.prefix);
@@ -48,7 +46,6 @@ public final class NameRewriter {
         boolean hideOthers = NickHiderConfig.hideOtherNames;
 
         if (cachedRosterGeneration == roster.generation
-                && cachedMellowGeneration == mellowGeneration
                 && cachedEnabled == enabled
                 && cachedHideNames == hideNames
                 && cachedHideSelf == hideSelf
@@ -61,9 +58,6 @@ public final class NameRewriter {
 
         synchronized (NameRewriter.class) {
             roster = ClientAccess.snapshot();
-            MellowNickBridge.refreshIfDue(roster);
-            mellowGeneration = MellowNickBridge.generation();
-
             custom = safe(NickHiderConfig.customName);
             prefix = safe(NickHiderConfig.prefix);
             suffix = safe(NickHiderConfig.suffix);
@@ -74,7 +68,6 @@ public final class NameRewriter {
             hideOthers = NickHiderConfig.hideOtherNames;
 
             if (cachedRosterGeneration == roster.generation
-                    && cachedMellowGeneration == mellowGeneration
                     && cachedEnabled == enabled
                     && cachedHideNames == hideNames
                     && cachedHideSelf == hideSelf
@@ -95,13 +88,6 @@ public final class NameRewriter {
                     if (player.local ? hideSelf : hideOthers) names.add(player.name);
                 }
 
-                // Mellow's extended list may display the resolved account name instead of the
-                // Hypixel nickname. Keep each resolved alias subject to the original player's
-                // local/other privacy switch.
-                for (MellowNickBridge.ResolvedAlias alias : MellowNickBridge.aliases()) {
-                    if (alias.local ? hideSelf : hideOthers) names.add(alias.name);
-                }
-
                 names.sort(Comparator.comparingInt(String::length).reversed());
                 if (!names.isEmpty()) {
                     StringBuilder alternatives = new StringBuilder();
@@ -117,7 +103,6 @@ public final class NameRewriter {
 
             aliases = new AliasCache(pattern, replacement);
             cachedRosterGeneration = roster.generation;
-            cachedMellowGeneration = mellowGeneration;
             cachedEnabled = enabled;
             cachedHideNames = hideNames;
             cachedHideSelf = hideSelf;
@@ -130,7 +115,6 @@ public final class NameRewriter {
 
     /**
      * Rewrites an already formatted display string while keeping team/rank prefixes and suffixes.
-     * Called only for tab rows, Mellow's custom name column, and visible world nametags.
      */
     public static String rewriteDisplayText(String input) {
         if (!NickHiderConfig.enabled || input == null || input.isEmpty() || !NickHiderConfig.hideNames) {
