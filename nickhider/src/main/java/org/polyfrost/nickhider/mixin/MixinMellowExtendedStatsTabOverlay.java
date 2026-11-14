@@ -12,11 +12,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Mellow 7.x draws its extended tab list in ExtendedStatsTabOverlay instead of asking vanilla's
- * PlayerTabOverlay for the row string.
- *
- * Nick Hider intentionally touches only the local player's name column. Enemy rows are returned
- * unchanged so Mellow's denicked usernames stay visible.
+ * Mellow 7.1.3 builds its extended tab cells through ExtendedStatsTabOverlay.getDisplayValue.
+ * Only the authenticated local player's row is rewritten. Enemy rows are returned untouched,
+ * preserving Mellow's own denicked usernames.
  */
 @Pseudo
 @Mixin(targets = "com.roxiun.mellow.feature.stats.tab.ExtendedStatsTabOverlay", remap = false)
@@ -27,17 +25,18 @@ public abstract class MixinMellowExtendedStatsTabOverlay {
             cancellable = true,
             remap = false
     )
-    private void nickhider$rewriteMellowNameCell(@Coerce Object playerInfoObject, int column,
+    private void nickhider$rewriteMellowLocalRow(@Coerce Object playerInfoObject, int column,
                                                   @Coerce Object scope, int displayColumnIndex,
                                                   CallbackInfoReturnable<String> cir) {
-        if (column != 2 || playerInfoObject == null) return;
+        if (playerInfoObject == null) return;
 
         PlayerInfo playerInfo = (PlayerInfo) playerInfoObject;
         GameProfile profile = playerInfo.getProfile();
         if (!ClientAccess.isLocal(profile)) return;
 
+        // No column-index assumption: only the actual session IGN can match this replacement.
         String original = cir.getReturnValue();
-        String rewritten = NameRewriter.rewriteDisplayText(original);
+        String rewritten = NameRewriter.rewriteLocalDisplayText(original);
         if (rewritten != null && !rewritten.equals(original)) {
             cir.setReturnValue(rewritten);
         }
