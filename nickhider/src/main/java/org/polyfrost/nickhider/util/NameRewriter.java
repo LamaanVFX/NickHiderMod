@@ -139,20 +139,26 @@ public final class NameRewriter {
         if (ownName == null || ownName.isEmpty()) return input;
 
         String disguiseName = ClientAccess.localDisguiseName();
+        String hypixelNick = HypixelNickCapture.currentNick();
         if (disguiseName != null && disguiseName.equalsIgnoreCase(ownName)) disguiseName = "";
+        if (hypixelNick != null && (hypixelNick.equalsIgnoreCase(ownName)
+                || hypixelNick.equalsIgnoreCase(disguiseName == null ? "" : disguiseName))) {
+            hypixelNick = "";
+        }
 
         String custom = safe(NickHiderConfig.customName);
         String prefix = safe(NickHiderConfig.prefix);
         String suffix = safe(NickHiderConfig.suffix);
         LocalAliasCache current = localAlias;
 
-        if (!current.matches(ownName, disguiseName, custom, prefix, suffix)) {
+        if (!current.matches(ownName, disguiseName, hypixelNick, custom, prefix, suffix)) {
             synchronized (NameRewriter.class) {
                 current = localAlias;
-                if (!current.matches(ownName, disguiseName, custom, prefix, suffix)) {
-                    List<String> localNames = new ArrayList<>(2);
+                if (!current.matches(ownName, disguiseName, hypixelNick, custom, prefix, suffix)) {
+                    List<String> localNames = new ArrayList<>(3);
                     localNames.add(ownName);
                     if (disguiseName != null && !disguiseName.isEmpty()) localNames.add(disguiseName);
+                    if (hypixelNick != null && !hypixelNick.isEmpty()) localNames.add(hypixelNick);
                     localNames.sort(Comparator.comparingInt(String::length).reversed());
 
                     StringBuilder alternatives = new StringBuilder();
@@ -164,7 +170,7 @@ public final class NameRewriter {
                     Pattern pattern = Pattern.compile(
                             "(?i)(?:(?<![A-Za-z0-9_])|(?<=\\xA7[0-9A-FK-OR]))(" + alternatives + ")(?![A-Za-z0-9_])"
                     );
-                    current = new LocalAliasCache(ownName, disguiseName, custom, prefix, suffix,
+                    current = new LocalAliasCache(ownName, disguiseName, hypixelNick, custom, prefix, suffix,
                             pattern, makeReplacement(custom, prefix, suffix));
                     localAlias = current;
                 }
@@ -341,20 +347,22 @@ public final class NameRewriter {
 
     private static final class LocalAliasCache {
         private static final LocalAliasCache EMPTY =
-                new LocalAliasCache("", "", "", "", "", null, "Player");
+                new LocalAliasCache("", "", "", "", "", "", null, "Player");
 
         private final String name;
         private final String disguiseName;
+        private final String hypixelNick;
         private final String custom;
         private final String prefix;
         private final String suffix;
         private final Pattern pattern;
         private final String replacement;
 
-        private LocalAliasCache(String name, String disguiseName, String custom, String prefix,
+        private LocalAliasCache(String name, String disguiseName, String hypixelNick, String custom, String prefix,
                                 String suffix, Pattern pattern, String replacement) {
             this.name = name;
             this.disguiseName = disguiseName == null ? "" : disguiseName;
+            this.hypixelNick = hypixelNick == null ? "" : hypixelNick;
             this.custom = custom;
             this.prefix = prefix;
             this.suffix = suffix;
@@ -362,9 +370,10 @@ public final class NameRewriter {
             this.replacement = replacement;
         }
 
-        private boolean matches(String name, String disguiseName, String custom, String prefix, String suffix) {
+        private boolean matches(String name, String disguiseName, String hypixelNick, String custom, String prefix, String suffix) {
             return equal(this.name, name)
                     && equal(this.disguiseName, disguiseName == null ? "" : disguiseName)
+                    && equal(this.hypixelNick, hypixelNick == null ? "" : hypixelNick)
                     && equal(this.custom, custom)
                     && equal(this.prefix, prefix)
                     && equal(this.suffix, suffix)
