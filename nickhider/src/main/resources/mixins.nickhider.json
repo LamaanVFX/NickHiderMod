@@ -8,7 +8,6 @@
     "MixinAbstractClientPlayerEntity",
     "MixinChatComponent",
     "MixinEntityRenderer",
-    "MixinEntityDisplayName",
     "MixinLivingEntityRendererNameTag",
     "MixinMellowExtendedStatsTabOverlay",
     "MixinPlayerTabOverlay",
