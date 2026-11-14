@@ -6,8 +6,8 @@ Client-side name and skin privacy controls for OneClient's Minecraft 1.8.9 Ornit
 
 - Chat is rewritten once at the legacy ChatGui.addMessage(Text, int) entry point, traversing 1.8.9 Text/LiteralText siblings and translatable arguments.
 - Vanilla tab rows are rewritten after PlayerTabOverlay has produced the formatted display name.
-- Mellow 7.x's extended tab list is handled at ExtendedStatsTabOverlay.getDisplayValue, after Mellow has applied its nick/denick formatting. Only its player-name column is modified.
-- Mellow's resolved nick-to-account-name mapping is sampled on the client tick and cached, so Nick Hider can replace both a visible nickname and Mellow's resolved real name.
+- Mellow 7.x's extended tab list is handled at ExtendedStatsTabOverlay.getDisplayValue. Nick Hider changes only the local player's name cell; enemy rows are returned untouched so Mellow's denicked real usernames stay visible.
+- Mellow's nick resolver is not queried and its aliases are never added to Nick Hider's replacement list.
 - In-world player nametags are handled in RendererLivingEntity's renderName path, which is distinct from the generic EntityRenderer.renderNameTag hook. The entity display component is rewritten only during that nametag render pass.
 
 ## OneConfig master switch
@@ -26,8 +26,8 @@ Client-side name and skin privacy controls for OneClient's Minecraft 1.8.9 Ornit
 ## Performance
 
 - No global TextRenderer mixin; ordinary UI text and unrelated text rendering do no Nick Hider work.
-- Roster refresh, Mellow nick resolution and skin lookup are driven by OneConfig's TickEvent.End. The roster and optional Mellow nick bridge are rate-limited to once per second.
-- Alias regex compilation occurs only when the roster, resolved Mellow nick map, or settings change.
+- Roster refresh and skin lookup are driven by OneConfig's TickEvent.End. The roster refresh is rate-limited to once per second.
+- Alias regex compilation occurs only when the roster or settings change.
 - Chat messages are transformed once on receipt; tab cells and nametags are rewritten only on their own targeted render paths.
 
 ## Build
