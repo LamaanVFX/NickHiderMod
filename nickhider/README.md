@@ -8,26 +8,24 @@ Client-side name and skin privacy controls for OneClient's Minecraft 1.8.9 Ornit
 - Vanilla tab rows are rewritten after PlayerTabOverlay has produced the formatted display name.
 - Mellow 7.1.3's extended tab Name column is rewritten at ExtendedStatsTabOverlay.getColumnValue, column index 2. Only strings containing the authenticated local IGN are changed. Mellow's enemy denicks are untouched.
 - The local account name is matched directly from the active session. The matcher accepts Minecraft formatting codes immediately before the IGN, while preserving those formatting codes in the output.
-- In-world player labels are rewritten at Entity.getDisplayName() only when the current entity is the local Minecraft player. Vanilla 1.8.9 Render.renderName obtains the overhead string from this component before formatting and drawing.
+- In-world player labels are rewritten at Entity.getDisplayName() only when the current entity is the local Minecraft player.
+
+## Skin persistence and swapping
+
+- When the first world is entered and no skin has been selected before, Nick Hider pins that account's skin as the active skin.
+- The selected skin profile UUID and name are stored in `nickhider-skin.properties` under the Fabric config directory. The skin texture itself is reloaded through OneConfig's SkinManagerCompat API after a client restart.
+- Changing Badlion accounts does not replace the active skin.
+- The Other tab contains an **Active Skin → Swap** button. Join a world with the account whose skin should become active, then click Swap. Nick Hider waits for that account's skin to load before replacing the previous active skin and saving the new selection.
+- The pinned skin is used for the local player when Use Real Skin For Self is enabled, and for other players when Use Own Skin For All is enabled. Existing Hide Skins and Hide NPC Skins behavior is unchanged.
 
 ## OneConfig master switch
 
 - The root-level @MasterToggle field is the OneConfig mod-card master switch used by the RShift menu.
 - Turning Nick Hider off bypasses every name and skin hook without unloading mixins.
 
-## Skin behavior
-
-- Use Real Skin For Self resolves the authenticated session profile through OneConfig's legacy SkinManagerCompat API and applies that texture to the local player and local tab head.
-- Use Own Skin For All applies the same authenticated skin to other players only when enabled.
-- Hide Skins replaces other player textures with the vanilla Steve texture.
-- Hide NPC Skins replaces unlisted player/NPC textures when Hide Skins is disabled.
-- With replacement options off, other players retain their original skin texture.
-
 ## Performance
 
-- No global TextRenderer mixin or renderer-context wrapper.
-- The local alias regex is cached and rebuilt only when the session IGN or replacement settings change.
-- Other-player aliases are compiled only when the roster or settings change.
+- Skin profile loading is asynchronous and occurs once per selected profile; no network or texture loading work is performed in render callbacks.
 - Chat components are transformed once on receipt; Mellow tab cells and local entity names are changed only at their specific value-producing methods.
 
 ## Build
