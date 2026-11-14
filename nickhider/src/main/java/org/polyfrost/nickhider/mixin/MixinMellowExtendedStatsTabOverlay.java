@@ -1,5 +1,6 @@
 package org.polyfrost.nickhider.mixin;
 
+import com.mojang.authlib.GameProfile;
 import net.minecraft.client.network.PlayerInfo;
 import org.polyfrost.nickhider.util.ClientAccess;
 import org.polyfrost.nickhider.util.NameRewriter;
@@ -14,26 +15,26 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * Mellow 7.x draws its extended tab list in ExtendedStatsTabOverlay instead of asking vanilla's
  * PlayerTabOverlay for the row string.
  *
- * Nick Hider intentionally touches only the local player's row. Enemy names are left entirely
- * to Mellow, so its denicked real usernames remain visible and are never replaced by our custom
- * name, even when Hide Other Names is enabled.
+ * Nick Hider intentionally touches only the local player's name column. Enemy rows are returned
+ * unchanged so Mellow's denicked usernames stay visible.
  */
 @Pseudo
 @Mixin(targets = "com.roxiun.mellow.feature.stats.tab.ExtendedStatsTabOverlay", remap = false)
 public abstract class MixinMellowExtendedStatsTabOverlay {
     @Inject(
-            method = "getDisplayValue",
+            method = "getDisplayValue(Lnet/minecraft/unmapped/C_97147141;ILcom/roxiun/mellow/stats/StatScope;I)Ljava/lang/String;",
             at = @At("RETURN"),
             cancellable = true,
             remap = false
     )
-    private void nickhider$rewriteMellowNameCell(PlayerInfo playerInfo, int column,
+    private void nickhider$rewriteMellowNameCell(@Coerce Object playerInfoObject, int column,
                                                   @Coerce Object scope, int displayColumnIndex,
                                                   CallbackInfoReturnable<String> cir) {
-        if (column != 2 || playerInfo == null || playerInfo.getProfile() == null) return;
+        if (column != 2 || playerInfoObject == null) return;
 
-        // Never alter an enemy's Mellow-resolved display name; only hide our own row.
-        if (!ClientAccess.isLocal(playerInfo.getProfile().getId())) return;
+        PlayerInfo playerInfo = (PlayerInfo) playerInfoObject;
+        GameProfile profile = playerInfo.getProfile();
+        if (!ClientAccess.isLocal(profile)) return;
 
         String original = cir.getReturnValue();
         String rewritten = NameRewriter.rewriteDisplayText(original);
