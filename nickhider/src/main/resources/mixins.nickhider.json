@@ -11,7 +11,8 @@
     "MixinLivingEntityRendererNameTag",
     "MixinMellowExtendedStatsTabOverlay",
     "MixinPlayerTabOverlay",
-    "MixinPlayerInfo"
+    "MixinPlayerInfo",
+    "MixinTextRenderer"
   ],
   "injectors": {
     "defaultRequire": 1
