@@ -16,7 +16,7 @@ import java.util.UUID;
  * A small immutable snapshot of the active session and server tab roster.
  *
  * Refreshes are called from the local-player tick, never from text/skin render hooks. Render
- * callbacks only read volatile snapshot fields and perform constant-time UUID lookups.
+ * callbacks only read volatile snapshot fields and perform constant-time UUID/name lookups.
  */
 public final class ClientAccess {
     private static final long REFRESH_NANOS = 1_000_000_000L;
@@ -68,7 +68,8 @@ public final class ClientAccess {
 
                         String normalized = name.toLowerCase(java.util.Locale.ROOT);
                         if (!listedNames.add(normalized)) continue;
-                        players.add(new PlayerIdentity(name, id, localId != null && localId.equals(id)));
+                        players.add(new PlayerIdentity(name, id,
+                                (localId != null && localId.equals(id)) || equalsName(name, localName)));
                     }
                 }
             }
@@ -86,6 +87,20 @@ public final class ClientAccess {
     public static boolean isLocal(UUID id) {
         if (id == null) return false;
         return id.equals(snapshot.localId);
+    }
+
+    /** UUID is preferred, but the session name is a fallback for server-side profile variants. */
+    public static boolean isLocal(GameProfile profile) {
+        return profile != null
+                && (isLocal(profile.getId()) || isLocalName(profile.getName()));
+    }
+
+    public static boolean isLocalName(String name) {
+        return equalsName(name, snapshot.localName);
+    }
+
+    private static boolean equalsName(String left, String right) {
+        return left != null && right != null && left.equalsIgnoreCase(right);
     }
 
     public static boolean isListed(UUID id) {
