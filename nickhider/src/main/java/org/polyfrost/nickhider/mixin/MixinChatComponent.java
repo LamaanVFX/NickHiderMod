@@ -2,7 +2,6 @@ package org.polyfrost.nickhider.mixin;
 
 import net.minecraft.client.gui.chat.ChatGui;
 import net.minecraft.text.Text;
-import org.polyfrost.nickhider.util.HypixelNickCapture;
 import org.polyfrost.nickhider.util.NameRewriter;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -21,9 +20,6 @@ public abstract class MixinChatComponent {
             ordinal = 0
     )
     private Text nickhider$rewriteIncomingChat(Text message) {
-        // Hypixel's generated /nick name is disclosed in its setup-book notice. Capture that
-        // self alias from the raw incoming component before applying the replacement.
-        HypixelNickCapture.observeChat(message);
         return NameRewriter.rewriteComponent(message);
     }
 }
