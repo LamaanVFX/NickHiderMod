@@ -2,7 +2,7 @@ name: Build Nick Hider
 
 on:
   push:
-    branches: [main, fix/hypixel-victory-title]
+    branches: [main]
     paths:
       - 'nickhider/**'
       - '.github/workflows/build-nickhider.yml'
@@ -50,7 +50,6 @@ jobs:
           jar tf "$jar_file" | grep -q 'org/polyfrost/nickhider/mixin/MixinPlayerTabOverlay.class'
           jar tf "$jar_file" | grep -q 'org/polyfrost/nickhider/mixin/MixinPlayerInfo.class'
           jar tf "$jar_file" | grep -q 'org/polyfrost/nickhider/mixin/MixinChatComponent.class'
-          jar tf "$jar_file" | grep -q 'org/polyfrost/nickhider/mixin/MixinGameGuiTitle.class'
 
       - name: Upload JAR artifact
         uses: actions/upload-artifact@v4
