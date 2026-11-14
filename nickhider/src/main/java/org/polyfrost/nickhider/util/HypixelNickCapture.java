@@ -71,6 +71,7 @@ public final class HypixelNickCapture {
 
         tick();
         Class<?> type = screen.getClass();
+        boolean bookScreen = type.getName().toLowerCase(Locale.ROOT).contains("book");
         for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
             Field[] fields;
             try {
@@ -197,10 +198,7 @@ public final class HypixelNickCapture {
 
         GameProfile account = currentAccount();
         if (account == null || account.getId() == null || account.getName() == null) return;
-        if (nick.equalsIgnoreCase(account.getName())) {
-            clearCurrentNick();
-            return;
-        }
+        if (nick.equalsIgnoreCase(account.getName())) return;
 
         saveCurrentNick(account.getId(), nick);
     }
