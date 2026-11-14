@@ -15,9 +15,8 @@ import java.util.regex.Pattern;
 /**
  * Name replacement for chat, vanilla tab rows, Mellow's extended tab rows and world nametags.
  *
- * The local account name has its own direct cache and never depends on the online-player roster
- * or a client tick. Other-player aliases remain in a separate cache and are not used by Mellow's
- * denicked enemy rows.
+ * The authenticated IGN and the server-provided disguise name for the actual local PlayerInfo
+ * row are treated as self aliases. Enemy nick/denick names are never added to this self list.
  */
 public final class NameRewriter {
     private static volatile AliasCache aliases = AliasCache.EMPTY;
@@ -83,8 +82,8 @@ public final class NameRewriter {
             Pattern pattern = null;
             String replacement = makeReplacement(custom, prefix, suffix);
 
-            // Local account names are handled by rewriteLocalDisplayText(), not this roster regex.
-            // In particular, Mellow's denicked enemy aliases are deliberately never added here.
+            // Other-player names are kept in a separate cache. The local disguise alias is not
+            // mixed into this list, so Mellow's denicked enemy names continue to display normally.
             if (enabled && hideNames && hideOthers) {
                 List<String> names = new ArrayList<>();
                 for (ClientAccess.PlayerIdentity player : roster.players) {
@@ -119,8 +118,8 @@ public final class NameRewriter {
     }
 
     /**
-     * Rewrites only the authenticated account's IGN. It reads the current session directly and
-     * therefore works before roster refreshes and after Hypixel changes game/lobby player lists.
+     * Rewrites either the actual session IGN or the nick supplied by the local player's
+     * server-side PlayerInfo profile. The alias is cached and never sourced from enemy rows.
      */
     public static String rewriteLocalDisplayText(String input) {
         if (!NickHiderConfig.enabled || !NickHiderConfig.hideNames || !NickHiderConfig.hideYourName
@@ -139,20 +138,33 @@ public final class NameRewriter {
         }
         if (ownName == null || ownName.isEmpty()) return input;
 
+        String disguiseName = ClientAccess.localDisguiseName();
+        if (disguiseName != null && disguiseName.equalsIgnoreCase(ownName)) disguiseName = "";
+
         String custom = safe(NickHiderConfig.customName);
         String prefix = safe(NickHiderConfig.prefix);
         String suffix = safe(NickHiderConfig.suffix);
         LocalAliasCache current = localAlias;
 
-        if (!current.matches(ownName, custom, prefix, suffix)) {
+        if (!current.matches(ownName, disguiseName, custom, prefix, suffix)) {
             synchronized (NameRewriter.class) {
                 current = localAlias;
-                if (!current.matches(ownName, custom, prefix, suffix)) {
+                if (!current.matches(ownName, disguiseName, custom, prefix, suffix)) {
+                    List<String> localNames = new ArrayList<>(2);
+                    localNames.add(ownName);
+                    if (disguiseName != null && !disguiseName.isEmpty()) localNames.add(disguiseName);
+                    localNames.sort(Comparator.comparingInt(String::length).reversed());
+
+                    StringBuilder alternatives = new StringBuilder();
+                    for (String name : localNames) {
+                        if (alternatives.length() > 0) alternatives.append('|');
+                        alternatives.append(Pattern.quote(name));
+                    }
+
                     Pattern pattern = Pattern.compile(
-                            "(?i)(?:(?<![A-Za-z0-9_])|(?<=\\xA7[0-9A-FK-OR]))("
-                                    + Pattern.quote(ownName) + ")(?![A-Za-z0-9_])"
+                            "(?i)(?:(?<![A-Za-z0-9_])|(?<=\\xA7[0-9A-FK-OR]))(" + alternatives + ")(?![A-Za-z0-9_])"
                     );
-                    current = new LocalAliasCache(ownName, custom, prefix, suffix,
+                    current = new LocalAliasCache(ownName, disguiseName, custom, prefix, suffix,
                             pattern, makeReplacement(custom, prefix, suffix));
                     localAlias = current;
                 }
@@ -171,7 +183,7 @@ public final class NameRewriter {
         return result.toString();
     }
 
-    /** Rewrites the local account first, then other-player names when that option is enabled. */
+    /** Rewrites the local account/disguise first, then other-player names when enabled. */
     public static String rewriteDisplayText(String input) {
         if (!NickHiderConfig.enabled || input == null || input.isEmpty() || !NickHiderConfig.hideNames) {
             return input;
@@ -195,7 +207,7 @@ public final class NameRewriter {
         return result.toString();
     }
 
-    /** Rewrites only the authenticated account inside the component used for an overhead label. */
+    /** Rewrites the authenticated IGN and current disguise inside our overhead name component. */
     public static Text rewriteOwnComponent(Text input) {
         if (!NickHiderConfig.enabled || !NickHiderConfig.hideNames || !NickHiderConfig.hideYourName
                 || input == null) {
@@ -329,18 +341,20 @@ public final class NameRewriter {
 
     private static final class LocalAliasCache {
         private static final LocalAliasCache EMPTY =
-                new LocalAliasCache("", "", "", "", null, "Player");
+                new LocalAliasCache("", "", "", "", "", null, "Player");
 
         private final String name;
+        private final String disguiseName;
         private final String custom;
         private final String prefix;
         private final String suffix;
         private final Pattern pattern;
         private final String replacement;
 
-        private LocalAliasCache(String name, String custom, String prefix, String suffix,
-                                Pattern pattern, String replacement) {
+        private LocalAliasCache(String name, String disguiseName, String custom, String prefix,
+                                String suffix, Pattern pattern, String replacement) {
             this.name = name;
+            this.disguiseName = disguiseName == null ? "" : disguiseName;
             this.custom = custom;
             this.prefix = prefix;
             this.suffix = suffix;
@@ -348,8 +362,9 @@ public final class NameRewriter {
             this.replacement = replacement;
         }
 
-        private boolean matches(String name, String custom, String prefix, String suffix) {
+        private boolean matches(String name, String disguiseName, String custom, String prefix, String suffix) {
             return equal(this.name, name)
+                    && equal(this.disguiseName, disguiseName == null ? "" : disguiseName)
                     && equal(this.custom, custom)
                     && equal(this.prefix, prefix)
                     && equal(this.suffix, suffix)
