@@ -8,11 +8,11 @@
     "MixinAbstractClientPlayerEntity",
     "MixinChatComponent",
     "MixinEntityRenderer",
+    "MixinEntityDisplayName",
     "MixinLivingEntityRendererNameTag",
     "MixinMellowExtendedStatsTabOverlay",
     "MixinPlayerTabOverlay",
-    "MixinPlayerInfo",
-    "MixinTextRenderer"
+    "MixinPlayerInfo"
   ],
   "injectors": {
     "defaultRequire": 1
