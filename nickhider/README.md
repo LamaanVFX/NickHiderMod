@@ -7,8 +7,8 @@ Client-side name and skin privacy controls for OneClient's Minecraft 1.8.9 Ornit
 - Chat is rewritten once at the legacy ChatGui.addMessage(Text, int) entry point.
 - Vanilla tab rows are rewritten after PlayerTabOverlay has produced the formatted display name.
 - Mellow 7.x's extended tab list is handled at ExtendedStatsTabOverlay.getDisplayValue. Nick Hider changes only the local player's name column; enemy rows are returned untouched so Mellow's denicked real usernames stay visible.
-- Local-player detection uses the session UUID and falls back to the account name if a server supplies a different profile UUID.
-- In-world player nametags are rewritten at the local string value inside RendererLivingEntity.renderName, the final 1.8.9 living-entity name-tag path. This does not depend on a thread-local render wrapper or a global text-renderer hook.
+- Local-player detection checks the live session UUID and account name, not only the delayed roster snapshot.
+- In-world nametags are handled by wrapping RendererLivingEntity.renderName to establish a render scope. The TextRenderer hook rewrites only while the local player's overhead label is being drawn; all other text draws return immediately unchanged. The failing local-variable STORE injection has been removed.
 
 ## OneConfig master switch
 
@@ -25,7 +25,7 @@ Client-side name and skin privacy controls for OneClient's Minecraft 1.8.9 Ornit
 
 ## Performance
 
-- No global TextRenderer mixin; ordinary UI text and unrelated text rendering do no Nick Hider work.
+- No expensive global text processing: the TextRenderer interception checks a thread-local render scope and performs no regex work for chat, menus, scoreboards, or enemy name tags.
 - Roster refresh and skin lookup are driven by OneConfig's TickEvent.End. The roster refresh is rate-limited to once per second.
 - Alias regex compilation occurs only when the roster or settings change.
 - Chat messages are transformed once on receipt; tab cells and nametags are rewritten only on their own targeted render paths.
