@@ -1,5 +1,6 @@
 package org.polyfrost.nickhider.util;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.text.LiteralText;
 import net.minecraft.text.Text;
 import net.minecraft.text.TranslatableText;
@@ -12,14 +13,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Cached name substitutions used only at the chat-component, tab-row and world-nametag hooks.
+ * Name replacement for chat, vanilla tab rows, Mellow's extended tab rows and world nametags.
  *
- * The alias pattern is rebuilt on the client tick when the session roster or settings change.
- * No regex is compiled from a render callback. Mellow's denicked enemy names are deliberately
- * not added as aliases: Mellow's resolved names must remain visible in its extended tab list.
+ * The local account name has its own direct cache and never depends on the online-player roster
+ * or a client tick. Other-player aliases remain in a separate cache and are not used by Mellow's
+ * denicked enemy rows.
  */
 public final class NameRewriter {
     private static volatile AliasCache aliases = AliasCache.EMPTY;
+    private static volatile LocalAliasCache localAlias = LocalAliasCache.EMPTY;
     private static long cachedRosterGeneration = Long.MIN_VALUE;
     private static boolean cachedEnabled;
     private static boolean cachedHideNames;
@@ -32,7 +34,7 @@ public final class NameRewriter {
     private NameRewriter() {
     }
 
-    /** Called from OneConfig's tick event, not the render loop. */
+    /** Called from OneConfig's tick event to refresh only the other-player roster cache. */
     public static void refresh() {
         ClientAccess.Snapshot roster = ClientAccess.snapshot();
 
@@ -79,13 +81,16 @@ public final class NameRewriter {
             }
 
             Pattern pattern = null;
-            String replacement = custom.trim().isEmpty() ? "Player" : prefix + custom.trim() + suffix;
+            String replacement = makeReplacement(custom, prefix, suffix);
 
-            if (enabled && hideNames && (hideSelf || hideOthers)) {
+            // Local account names are handled by rewriteLocalDisplayText(), not this roster regex.
+            // In particular, Mellow's denicked enemy aliases are deliberately never added here.
+            if (enabled && hideNames && hideOthers) {
                 List<String> names = new ArrayList<>();
                 for (ClientAccess.PlayerIdentity player : roster.players) {
-                    if (player.name == null || player.name.isEmpty()) continue;
-                    if (player.local ? hideSelf : hideOthers) names.add(player.name);
+                    if (player.name == null || player.name.isEmpty() || player.local) continue;
+                    if (ClientAccess.isLocalName(player.name)) continue;
+                    names.add(player.name);
                 }
 
                 names.sort(Comparator.comparingInt(String::length).reversed());
@@ -114,15 +119,44 @@ public final class NameRewriter {
     }
 
     /**
-     * Rewrites an already formatted display string while keeping team/rank prefixes and suffixes.
+     * Rewrites only the authenticated account's IGN. It reads the current session directly and
+     * therefore works before roster refreshes and after Hypixel changes game/lobby player lists.
      */
-    public static String rewriteDisplayText(String input) {
-        if (!NickHiderConfig.enabled || input == null || input.isEmpty() || !NickHiderConfig.hideNames) {
+    public static String rewriteLocalDisplayText(String input) {
+        if (!NickHiderConfig.enabled || !NickHiderConfig.hideNames || !NickHiderConfig.hideYourName
+                || input == null || input.isEmpty()) {
             return input;
         }
 
-        AliasCache current = aliases;
-        if (current.pattern == null) return input;
+        String ownName = null;
+        try {
+            if (Minecraft.getInstance().getSession() != null
+                    && Minecraft.getInstance().getSession().getProfile() != null) {
+                ownName = Minecraft.getInstance().getSession().getProfile().getName();
+            }
+        } catch (Throwable ignored) {
+            return input;
+        }
+        if (ownName == null || ownName.isEmpty()) return input;
+
+        String custom = safe(NickHiderConfig.customName);
+        String prefix = safe(NickHiderConfig.prefix);
+        String suffix = safe(NickHiderConfig.suffix);
+        LocalAliasCache current = localAlias;
+
+        if (!current.matches(ownName, custom, prefix, suffix)) {
+            synchronized (NameRewriter.class) {
+                current = localAlias;
+                if (!current.matches(ownName, custom, prefix, suffix)) {
+                    Pattern pattern = Pattern.compile(
+                            "(?i)(?<![A-Za-z0-9_])(" + Pattern.quote(ownName) + ")(?![A-Za-z0-9_])"
+                    );
+                    current = new LocalAliasCache(ownName, custom, prefix, suffix,
+                            pattern, makeReplacement(custom, prefix, suffix));
+                    localAlias = current;
+                }
+            }
+        }
 
         Matcher matcher = current.pattern.matcher(input);
         if (!matcher.find()) return input;
@@ -136,10 +170,87 @@ public final class NameRewriter {
         return result.toString();
     }
 
-    /**
-     * Rewrites a chat message's Text tree on receipt. Literal siblings and String/Text arguments
-     * inside translatable components are handled without reflection or a per-frame text hook.
-     */
+    /** Rewrites the local account first, then other-player names when that option is enabled. */
+    public static String rewriteDisplayText(String input) {
+        if (!NickHiderConfig.enabled || input == null || input.isEmpty() || !NickHiderConfig.hideNames) {
+            return input;
+        }
+
+        String output = rewriteLocalDisplayText(input);
+        if (!NickHiderConfig.hideOtherNames) return output;
+
+        AliasCache current = aliases;
+        if (current.pattern == null) return output;
+
+        Matcher matcher = current.pattern.matcher(output);
+        if (!matcher.find()) return output;
+
+        String replacement = Matcher.quoteReplacement(current.replacement);
+        StringBuffer result = new StringBuffer(output.length() + 16);
+        do {
+            matcher.appendReplacement(result, replacement);
+        } while (matcher.find());
+        matcher.appendTail(result);
+        return result.toString();
+    }
+
+    /** Rewrites only the authenticated account inside the component used for an overhead label. */
+    public static Text rewriteOwnComponent(Text input) {
+        if (!NickHiderConfig.enabled || !NickHiderConfig.hideNames || !NickHiderConfig.hideYourName
+                || input == null) {
+            return input;
+        }
+        return rewriteOwnComponent(input, 0);
+    }
+
+    private static Text rewriteOwnComponent(Text input, int depth) {
+        if (input == null || depth > 64) return input;
+
+        Text current = input;
+        if (current instanceof LiteralText) {
+            LiteralText literal = (LiteralText) current;
+            String before = literal.getRawString();
+            String after = rewriteLocalDisplayText(before);
+            if (!equal(before, after)) {
+                LiteralText copy = new LiteralText(after);
+                copy.setStyle(literal.getStyle());
+                for (Object sibling : literal.getSiblings()) {
+                    if (sibling instanceof Text) {
+                        copy.append(rewriteOwnComponent((Text) sibling, depth + 1));
+                    }
+                }
+                return copy;
+            }
+        }
+
+        if (current instanceof TranslatableText) {
+            Object[] args = ((TranslatableText) current).getArgs();
+            if (args != null) {
+                for (int i = 0; i < args.length; i++) {
+                    Object arg = args[i];
+                    if (arg instanceof Text) {
+                        args[i] = rewriteOwnComponent((Text) arg, depth + 1);
+                    } else if (arg instanceof String) {
+                        args[i] = rewriteLocalDisplayText((String) arg);
+                    }
+                }
+            }
+        }
+
+        List<?> rawSiblings = current.getSiblings();
+        @SuppressWarnings("unchecked")
+        List<Object> siblings = (List<Object>) rawSiblings;
+        for (int i = 0; i < siblings.size(); i++) {
+            Object sibling = siblings.get(i);
+            if (sibling instanceof Text) {
+                Text rewritten = rewriteOwnComponent((Text) sibling, depth + 1);
+                if (rewritten != sibling) siblings.set(i, rewritten);
+            }
+        }
+        return current;
+    }
+
+    /** Rewrites incoming chat components using the same local/other rules. */
     public static Text rewriteComponent(Text input) {
         if (!NickHiderConfig.enabled || !NickHiderConfig.hideNames || input == null) return input;
         return rewriteComponent(input, 0);
@@ -179,7 +290,6 @@ public final class NameRewriter {
             }
         }
 
-        // Text.getSiblings() is mutable in 1.8.9. Replace only children that actually changed.
         List<?> rawSiblings = current.getSiblings();
         @SuppressWarnings("unchecked")
         List<Object> siblings = (List<Object>) rawSiblings;
@@ -191,6 +301,10 @@ public final class NameRewriter {
             }
         }
         return current;
+    }
+
+    private static String makeReplacement(String custom, String prefix, String suffix) {
+        return custom.trim().isEmpty() ? "Player" : prefix + custom.trim() + suffix;
     }
 
     private static String safe(String value) {
@@ -209,6 +323,36 @@ public final class NameRewriter {
         private AliasCache(Pattern pattern, String replacement) {
             this.pattern = pattern;
             this.replacement = replacement;
+        }
+    }
+
+    private static final class LocalAliasCache {
+        private static final LocalAliasCache EMPTY =
+                new LocalAliasCache("", "", "", "", null, "Player");
+
+        private final String name;
+        private final String custom;
+        private final String prefix;
+        private final String suffix;
+        private final Pattern pattern;
+        private final String replacement;
+
+        private LocalAliasCache(String name, String custom, String prefix, String suffix,
+                                Pattern pattern, String replacement) {
+            this.name = name;
+            this.custom = custom;
+            this.prefix = prefix;
+            this.suffix = suffix;
+            this.pattern = pattern;
+            this.replacement = replacement;
+        }
+
+        private boolean matches(String name, String custom, String prefix, String suffix) {
+            return equal(this.name, name)
+                    && equal(this.custom, custom)
+                    && equal(this.prefix, prefix)
+                    && equal(this.suffix, suffix)
+                    && pattern != null;
         }
     }
 }
