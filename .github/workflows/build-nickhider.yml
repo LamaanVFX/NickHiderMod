@@ -2,7 +2,7 @@ name: Build Nick Hider
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/hypixel-victory-title]
     paths:
       - 'nickhider/**'
       - '.github/workflows/build-nickhider.yml'
