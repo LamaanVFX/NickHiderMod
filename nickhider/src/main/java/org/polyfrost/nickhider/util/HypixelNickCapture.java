@@ -38,6 +38,9 @@ public final class HypixelNickCapture {
             "We've\\s+generated\\s+a\\s+random\\s+username\\s+for\\s+you\\s*:\\s*(?<nick>[A-Za-z0-9_]{3,16})",
             Pattern.CASE_INSENSITIVE
     );
+    private static final Pattern JSON_TEXT = Pattern.compile(
+            "\\\"text\\\"\\s*:\\s*\\\"((?:\\\\\\\\.|[^\\\"\\\\\\\\])*)\\\""
+    );
     private static final Pattern RESET_NICK = Pattern.compile(
             "(?i)(?:your\\s+)?(?:nick|nickname)\\s+(?:has\\s+been|was)\\s+(?:reset|removed)|"
                     + "you\\s+are\\s+no\\s+longer\\s+nicked|nickname\\s+cleared"
@@ -213,7 +216,17 @@ public final class HypixelNickCapture {
                 .replace("\\n", " ")
                 .replace("\\r", " ")
                 .replace("\\t", " ")
+                .replaceAll("(?i)\\\\u00a7", "§")
                 .replaceAll("(?i)§[0-9A-FK-OR]", " ");
+
+        // Book pages are JSON chat components. Their visible text may be split over several
+        // sibling components, so flatten every JSON "text" value before applying the notice regex.
+        StringBuilder flattened = new StringBuilder(normalized);
+        Matcher jsonText = JSON_TEXT.matcher(raw);
+        while (jsonText.find()) {
+            flattened.append(' ').append(unescapeJson(jsonText.group(1)));
+        }
+        normalized = flattened.toString().replaceAll("(?i)§[0-9A-FK-OR]", " ");
 
         Matcher reset = RESET_NICK.matcher(normalized);
         if (reset.find()) {
@@ -235,6 +248,16 @@ public final class HypixelNickCapture {
         }
 
         saveCurrentNick(account.getId(), nick);
+    }
+
+    private static String unescapeJson(String value) {
+        return value
+                .replace("\\\"", "\"")
+                .replace("\\\\", "\\")
+                .replace("\\n", " ")
+                .replace("\\r", " ")
+                .replace("\\t", " ")
+                .replaceAll("(?i)\\\\u00a7", "§");
     }
 
     private static void saveCurrentNick(UUID accountId, String nick) {
