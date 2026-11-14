@@ -3,6 +3,7 @@ package org.polyfrost.nickhider;
 import net.fabricmc.api.ClientModInitializer;
 import org.polyfrost.nickhider.config.NickHiderConfig;
 import org.polyfrost.nickhider.util.ClientAccess;
+import org.polyfrost.nickhider.util.HypixelNickCapture;
 import org.polyfrost.nickhider.util.NameRewriter;
 import org.polyfrost.nickhider.util.SkinPolicy;
 import org.polyfrost.oneconfig.api.event.v1.EventManager;
