@@ -1,7 +1,9 @@
 package org.polyfrost.nickhider.config;
 
+import org.polyfrost.nickhider.util.SkinPolicy;
 import org.polyfrost.oneconfig.api.config.v1.Config;
 import org.polyfrost.oneconfig.api.config.v1.Config.Category;
+import org.polyfrost.oneconfig.api.config.v1.annotations.Button;
 import org.polyfrost.oneconfig.api.config.v1.annotations.MasterToggle;
 import org.polyfrost.oneconfig.api.config.v1.annotations.Switch;
 import org.polyfrost.oneconfig.api.config.v1.annotations.Text;
@@ -46,6 +48,21 @@ public final class NickHiderConfig extends Config {
 
     @Switch(title = "Use Real Skin For Self", category = "Skin Hiding", subcategory = "General")
     public static boolean useRealSkinForSelf = true;
+
+    /**
+     * This button is the only entry in the restored Other category. Clicking it selects the
+     * current logged-in account's skin as the shared active skin until Swap is clicked again.
+     */
+    @Button(
+            title = "Active Skin",
+            description = "Load the current account's skin as Nick Hider's shared skin. Join a world before swapping.",
+            category = "Other",
+            subcategory = "General",
+            text = "Swap"
+    )
+    public static void swapSkin() {
+        SkinPolicy.swapToCurrentAccount();
+    }
 
     private NickHiderConfig() {
         super("nickhider.json", "Nick Hider", Category.OTHER);
