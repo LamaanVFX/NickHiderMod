@@ -6,9 +6,9 @@ Client-side name and skin privacy controls for OneClient's Minecraft 1.8.9 Ornit
 
 - Chat is rewritten once at the legacy ChatGui.addMessage(Text, int) entry point.
 - Vanilla tab rows are rewritten after PlayerTabOverlay has produced the formatted display name.
-- Mellow 7.x's extended tab list is handled at ExtendedStatsTabOverlay.getDisplayValue. Nick Hider changes only the local player's name column; enemy rows are returned untouched so Mellow's denicked real usernames stay visible.
-- Local-player detection checks the live session UUID and account name, not only the delayed roster snapshot.
-- In-world nametags are handled by wrapping RendererLivingEntity.renderName to establish a render scope. The TextRenderer hook rewrites only while the local player's overhead label is being drawn; all other text draws return immediately unchanged. The failing local-variable STORE injection has been removed.
+- Mellow 7.1.3's extended tab list is handled at ExtendedStatsTabOverlay.getDisplayValue. Only a row whose PlayerInfo profile matches the authenticated session is modified. Enemy rows remain untouched so Mellow's denicked names stay visible.
+- The local account name is matched directly from Minecraft's current session and does not depend on the periodically refreshed player roster.
+- In-world names are rewritten at Entity.getDisplayName() while the local player's RendererLivingEntity.renderName method is active. This happens before string formatting/font rendering and does not use the global TextRenderer hook or a local-variable STORE injection.
 
 ## OneConfig master switch
 
@@ -25,10 +25,10 @@ Client-side name and skin privacy controls for OneClient's Minecraft 1.8.9 Ornit
 
 ## Performance
 
-- No expensive global text processing: the TextRenderer interception checks a thread-local render scope and performs no regex work for chat, menus, scoreboards, or enemy name tags.
-- Roster refresh and skin lookup are driven by OneConfig's TickEvent.End. The roster refresh is rate-limited to once per second.
-- Alias regex compilation occurs only when the roster or settings change.
-- Chat messages are transformed once on receipt; tab cells and nametags are rewritten only on their own targeted render paths.
+- No global TextRenderer mixin.
+- The local alias is cached and rebuilt only when the session IGN or replacement settings change. It does not wait for a tick event or player-list refresh.
+- Other-player aliases are compiled only when the roster or settings change.
+- Chat components are transformed once on receipt; Mellow tab rows and entity names are changed only at their specific value-producing methods.
 
 ## Build
 
