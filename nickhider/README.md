@@ -8,7 +8,8 @@ Client-side name and skin privacy controls for OneClient's Minecraft 1.8.9 Ornit
 - Vanilla tab rows are rewritten after PlayerTabOverlay has produced the formatted display name.
 - Mellow 7.1.3's extended tab Name column is rewritten at ExtendedStatsTabOverlay.getColumnValue, column index 2. Nick Hider identifies Mellow's local row using the live player UUID, captures that row's server-side profile name as the current disguise alias, and replaces it. Enemy rows and Mellow's enemy denicks remain untouched.
 - The disguised self name is added to the local alias set used by chat, vanilla tab rows and nametags, alongside the authenticated account IGN. It is refreshed from the local PlayerInfo row and cleared when the local player/session identity changes.
-- The local account name is matched directly from the active session. The matcher accepts Minecraft formatting codes immediately before the IGN, while preserving those formatting codes in the output.
+- Hypixel `/nick` names are captured from the generated-name notice in the nickname setup book (and the same notice if it arrives through chat). The alias is persisted against the authenticated account UUID in `nickhider-hypixel-nicks.properties`, because Hypixel does not replace the authenticated session profile with the nick.
+- The local account IGN, Minemen-style local `PlayerInfo` disguise alias, and captured Hypixel nick are matched as self aliases. The matcher accepts Minecraft formatting codes immediately before the name, while preserving those formatting codes in the output.
 - In-world player labels are rewritten at Entity.getDisplayName() only when the current entity is the local Minecraft player.
 
 ## Skin persistence and swapping
