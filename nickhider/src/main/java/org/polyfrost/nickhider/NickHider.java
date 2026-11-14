@@ -18,6 +18,7 @@ public final class NickHider implements ClientModInitializer {
         // and no roster or skin work is performed from a render callback.
         EventManager.register(TickEvent.End.class, () -> {
             ClientAccess.refreshIfDue();
+            HypixelNickCapture.tick();
             NameRewriter.refresh();
             SkinPolicy.tick();
         });
