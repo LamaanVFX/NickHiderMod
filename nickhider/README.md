@@ -7,8 +7,8 @@ Client-side name and skin privacy controls for OneClient's Minecraft 1.8.9 Ornit
 - Chat is rewritten once at the legacy ChatGui.addMessage(Text, int) entry point.
 - Vanilla tab rows are rewritten after PlayerTabOverlay has produced the formatted display name.
 - Mellow 7.1.3's extended tab Name column is rewritten at ExtendedStatsTabOverlay.getColumnValue, column index 2. Only strings containing the authenticated local IGN are changed. Mellow's enemy denicks are untouched.
+- The local account name is matched directly from the active session. The matcher accepts Minecraft formatting codes immediately before the IGN, while preserving those formatting codes in the output.
 - In-world player labels are rewritten at Entity.getDisplayName() only when the current entity is the local Minecraft player. Vanilla 1.8.9 Render.renderName obtains the overhead string from this component before formatting and drawing.
-- Local name replacement reads the active session profile directly and does not depend on a periodically refreshed roster or UUID match in the tab list.
 
 ## OneConfig master switch
 
