@@ -95,7 +95,8 @@ public final class HypixelNickCapture {
                 String valueType = value.getClass().getName().toLowerCase(Locale.ROOT);
                 // Inspect only direct fields of the newly opened screen. This also tolerates
                 // mapping changes to GuiScreenBook/BookScreen and NBTTagList field names.
-                boolean plausibleBookData = fieldName.contains("book")
+                boolean plausibleBookData = bookScreen
+                        || fieldName.contains("book")
                         || fieldName.contains("page")
                         || valueType.contains("nbt")
                         || valueType.contains("itemstack")
