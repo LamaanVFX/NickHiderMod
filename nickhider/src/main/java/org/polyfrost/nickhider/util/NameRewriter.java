@@ -101,7 +101,7 @@ public final class NameRewriter {
                         alternatives.append(Pattern.quote(name));
                     }
                     pattern = Pattern.compile(
-                            "(?i)(?<![A-Za-z0-9_])(" + alternatives + ")(?![A-Za-z0-9_])"
+                            "(?i)(?:(?<![A-Za-z0-9_])|(?<=\\xA7[0-9A-FK-OR]))(" + alternatives + ")(?![A-Za-z0-9_])"
                     );
                 }
             }
@@ -149,7 +149,8 @@ public final class NameRewriter {
                 current = localAlias;
                 if (!current.matches(ownName, custom, prefix, suffix)) {
                     Pattern pattern = Pattern.compile(
-                            "(?i)(?<![A-Za-z0-9_])(" + Pattern.quote(ownName) + ")(?![A-Za-z0-9_])"
+                            "(?i)(?:(?<![A-Za-z0-9_])|(?<=\\xA7[0-9A-FK-OR]))("
+                                    + Pattern.quote(ownName) + ")(?![A-Za-z0-9_])"
                     );
                     current = new LocalAliasCache(ownName, custom, prefix, suffix,
                             pattern, makeReplacement(custom, prefix, suffix));
