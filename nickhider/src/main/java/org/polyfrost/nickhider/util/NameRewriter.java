@@ -187,35 +187,61 @@ public final class NameRewriter {
         RemapCache current = remaps;
         if (current.mapping.isEmpty()) return input;
 
-        // Tokenize Minecraft usernames explicitly instead of relying on regex word boundaries.
-        // Digits and underscores are valid username characters and stay inside the same token.
+        // Minecraft may insert legacy formatting pairs inside a visible username, e.g.
+        // "Damianblessing§r5". Ignore those pairs while matching, but retain them in output.
+        // Digits and underscores remain part of the same token.
         StringBuilder output = new StringBuilder(input.length() + 16);
         StringBuilder token = new StringBuilder(16);
+        StringBuilder rawToken = new StringBuilder(20);
+        StringBuilder inlineFormatting = new StringBuilder(8);
+
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
-            // Keep Minecraft's legacy formatting pairs intact and outside the username token.
             if (c == '\u00A7' && i + 1 < input.length() && isFormattingCode(input.charAt(i + 1))) {
-                appendRemappedToken(output, token, current.mapping);
-                output.append(c).append(input.charAt(++i));
+                char code = input.charAt(++i);
+                if (token.length() == 0) {
+                    // Formatting before a username belongs before the replacement.
+                    output.append(c).append(code);
+                } else {
+                    // Formatting inside the username is ignored for matching. If the nick
+                    // matches, move these codes after the replacement so the following text
+                    // retains its original formatting state.
+                    rawToken.append(c).append(code);
+                    inlineFormatting.append(c).append(code);
+                }
             } else if (isUsernameCharacter(c)) {
                 token.append(c);
+                rawToken.append(c);
             } else {
-                appendRemappedToken(output, token, current.mapping);
+                appendRemappedToken(output, token, rawToken, inlineFormatting, current.mapping);
                 output.append(c);
             }
         }
-        appendRemappedToken(output, token, current.mapping);
+
+        appendRemappedToken(output, token, rawToken, inlineFormatting, current.mapping);
         return output.toString();
     }
 
     private static void appendRemappedToken(StringBuilder output, StringBuilder token,
+                                            StringBuilder rawToken, StringBuilder inlineFormatting,
                                             Map<String, String> mapping) {
         if (token.length() == 0) return;
+
         String value = token.toString();
         String replacement = mapping.get(value.toLowerCase(Locale.ROOT));
-        output.append(replacement == null ? value : replacement);
+        if (replacement == null) {
+            // No match: preserve the original characters and formatting positions exactly.
+            output.append(rawToken);
+        } else {
+            // Match against the whole visible username, including digits, even when Minecraft
+            // split its formatting with § codes. Preserve formatting without splitting the alias.
+            output.append(replacement).append(inlineFormatting);
+        }
+
         token.setLength(0);
+        rawToken.setLength(0);
+        inlineFormatting.setLength(0);
     }
 
     private static boolean isUsernameCharacter(char c) {
