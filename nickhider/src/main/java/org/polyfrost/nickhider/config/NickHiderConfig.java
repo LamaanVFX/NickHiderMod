@@ -7,6 +7,7 @@ import org.polyfrost.oneconfig.api.config.v1.annotations.Button;
 import org.polyfrost.oneconfig.api.config.v1.annotations.MasterToggle;
 import org.polyfrost.oneconfig.api.config.v1.annotations.Switch;
 import org.polyfrost.oneconfig.api.config.v1.annotations.Text;
+import org.polyfrost.oneconfig.api.config.v1.annotations.TextList;
 
 /** Nick Hider's OneConfig v1 settings, grouped to mirror the supplied UI. */
 public final class NickHiderConfig extends Config {
@@ -36,6 +37,22 @@ public final class NickHiderConfig extends Config {
     @Text(title = "Suffix", category = "Name Hiding", subcategory = "Prefix And Suffix",
             placeholder = "Optional suffix")
     public static String suffix = "";
+
+    /**
+     * Remap entries are stored as two parallel lists. Entries at the same index form one pair:
+     * remapRealNames[i] is the real IGN and remapReplacements[i] is the nickname to replace.
+     */
+    @TextList(title = "Real IGN",
+            description = "The actual Minecraft username to display. Pair entries by row position with Replacement.",
+            category = "Remap", subcategory = "Mappings", placeholder = "Enter real IGN",
+            addText = "Add Entry", fullWidth = false, reorderable = false)
+    public static String[] remapRealNames = new String[0];
+
+    @TextList(title = "Replacement",
+            description = "The nick or alias to replace with the Real IGN at the same row position.",
+            category = "Remap", subcategory = "Mappings", placeholder = "Enter replacement",
+            addText = "Add Entry", fullWidth = false, reorderable = false)
+    public static String[] remapReplacements = new String[0];
 
     @Switch(title = "Hide Skins", category = "Skin Hiding", subcategory = "General")
     public static boolean hideSkins = true;

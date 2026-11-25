@@ -12,6 +12,15 @@ Client-side name and skin privacy controls for OneClient's Minecraft 1.8.9 Ornit
 - The local account IGN, Minemen-style local `PlayerInfo` disguise alias, and captured Hypixel nick are matched as self aliases. The matcher accepts Minecraft formatting codes immediately before the name, while preserving those formatting codes in the output.
 - In-world player labels are rewritten at Entity.getDisplayName() only when the current entity is the local Minecraft player.
 
+## Name remapping
+
+- The **Remap** category contains side-by-side **Real IGN** and **Replacement** text lists.
+- Entries are paired by their row position: the first Real IGN matches the first Replacement, the second matches the second, and so on.
+- Add one entry in each column for every mapping. Incomplete pairs are ignored until both fields are populated.
+- Matching is case-insensitive and username-boundary aware, so a short name does not rewrite part of a longer username.
+- Remapping is applied to incoming chat text, the vanilla tab list, Mellow's extended tab Name column, and in-world name-tag text. Existing Minecraft formatting codes are retained.
+- Configured remaps take priority over the existing Hide Other Names replacement so the specified Real IGN remains visible.
+
 ## Skin persistence and swapping
 
 - When the first world is entered and no skin has been selected before, Nick Hider pins that account's skin as the active skin.
