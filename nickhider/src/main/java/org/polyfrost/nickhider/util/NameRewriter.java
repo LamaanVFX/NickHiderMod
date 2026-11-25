@@ -177,7 +177,7 @@ public final class NameRewriter {
                     alternatives.append(Pattern.quote(name));
                 }
                 pattern = Pattern.compile(
-                        "(?i)(?<![A-Za-z0-9_])(" + alternatives + ")(?![A-Za-z0-9_])"
+                        "(?i)(?:(?<![A-Za-z0-9_])|(?<=\\xA7[0-9A-FK-OR]))(" + alternatives + ")(?![A-Za-z0-9_])"
                 );
             }
 
