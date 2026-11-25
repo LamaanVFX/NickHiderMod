@@ -59,15 +59,7 @@ annotation class RemapEntriesOption(
  * widgets already provided by Nick Hider's OneConfig 1.6.0 dependency, avoiding newer OneConfig
  * component APIs that are not present in that runtime.
  */
-object RemapListVisualizer : Visualizer {
-    init {
-        Visualizer.register(RemapListVisualizer::class.java, this)
-    }
-
-    /** Forces object initialization and registration before OneConfig collects config options. */
-    @JvmStatic
-    fun ensureRegistered() = Unit
-
+class RemapListVisualizer : Visualizer {
     @Composable
     override fun visualize(prop: Property<*>) {
         @Suppress("UNCHECKED_CAST")
