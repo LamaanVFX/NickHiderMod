@@ -167,21 +167,7 @@ public final class NameRewriter {
                 protectedNames.add(real.toLowerCase(Locale.ROOT));
             }
 
-            Pattern pattern = null;
-            if (!mapping.isEmpty()) {
-                List<String> names = new ArrayList<>(mapping.keySet());
-                names.sort(Comparator.comparingInt(String::length).reversed());
-                StringBuilder alternatives = new StringBuilder();
-                for (String name : names) {
-                    if (alternatives.length() > 0) alternatives.append('|');
-                    alternatives.append(Pattern.quote(name));
-                }
-                pattern = Pattern.compile(
-                        "(?i)(?:(?<![A-Za-z0-9_])|(?<=\\xA7[0-9A-FK-OR]))(" + alternatives + ")(?![A-Za-z0-9_])"
-                );
-            }
-
-            remaps = new RemapCache(pattern,
+            remaps = new RemapCache(
                     Collections.unmodifiableMap(new LinkedHashMap<>(mapping)),
                     Collections.unmodifiableSet(new HashSet<>(protectedNames)),
                     remaps.generation + 1L);
@@ -202,20 +188,48 @@ public final class NameRewriter {
         if (!NickHiderConfig.enabled || input == null || input.isEmpty()) return input;
 
         RemapCache current = remaps;
-        if (current.pattern == null) return input;
+        if (current.mapping.isEmpty()) return input;
 
-        Matcher matcher = current.pattern.matcher(input);
-        if (!matcher.find()) return input;
+        // Tokenize Minecraft usernames explicitly instead of relying on regex word boundaries.
+        // Digits and underscores are valid username characters and stay inside the same token.
+        StringBuilder output = new StringBuilder(input.length() + 16);
+        StringBuilder token = new StringBuilder(16);
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
 
-        StringBuffer result = new StringBuffer(input.length() + 16);
-        do {
-            String key = matcher.group(1).toLowerCase(Locale.ROOT);
-            String realName = current.mapping.get(key);
-            matcher.appendReplacement(result,
-                    Matcher.quoteReplacement(realName == null ? matcher.group(1) : realName));
-        } while (matcher.find());
-        matcher.appendTail(result);
-        return result.toString();
+            // Keep Minecraft's legacy formatting pairs intact and outside the username token.
+            if (c == '\u00A7' && i + 1 < input.length() && isFormattingCode(input.charAt(i + 1))) {
+                appendRemappedToken(output, token, current.mapping);
+                output.append(c).append(input.charAt(++i));
+            } else if (isUsernameCharacter(c)) {
+                token.append(c);
+            } else {
+                appendRemappedToken(output, token, current.mapping);
+                output.append(c);
+            }
+        }
+        appendRemappedToken(output, token, current.mapping);
+        return output.toString();
+    }
+
+    private static void appendRemappedToken(StringBuilder output, StringBuilder token,
+                                            Map<String, String> mapping) {
+        if (token.length() == 0) return;
+        String value = token.toString();
+        String replacement = mapping.get(value.toLowerCase(Locale.ROOT));
+        output.append(replacement == null ? value : replacement);
+        token.setLength(0);
+    }
+
+    private static boolean isUsernameCharacter(char c) {
+        return (c >= 'A' && c <= 'Z')
+                || (c >= 'a' && c <= 'z')
+                || (c >= '0' && c <= '9')
+                || c == '_';
+    }
+
+    private static boolean isFormattingCode(char c) {
+        return "0123456789abcdefklmnor".indexOf(Character.toLowerCase(c)) >= 0;
     }
 
     /**
@@ -436,17 +450,14 @@ public final class NameRewriter {
 
     private static final class RemapCache {
         private static final RemapCache EMPTY = new RemapCache(
-                null, Collections.<String, String>emptyMap(),
+                Collections.<String, String>emptyMap(),
                 Collections.<String>emptySet(), 0L);
 
-        private final Pattern pattern;
         private final Map<String, String> mapping;
         private final Set<String> protectedNames;
         private final long generation;
 
-        private RemapCache(Pattern pattern, Map<String, String> mapping,
-                           Set<String> protectedNames, long generation) {
-            this.pattern = pattern;
+        private RemapCache(Map<String, String> mapping, Set<String> protectedNames, long generation) {
             this.mapping = mapping;
             this.protectedNames = protectedNames;
             this.generation = generation;
