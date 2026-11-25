@@ -29,8 +29,7 @@ public final class NameRewriter {
     private static volatile AliasCache aliases = AliasCache.EMPTY;
     private static volatile LocalAliasCache localAlias = LocalAliasCache.EMPTY;
     private static volatile RemapCache remaps = RemapCache.EMPTY;
-    private static String[] cachedRemapRealNames = new String[0];
-    private static String[] cachedRemapReplacements = new String[0];
+    private static String[] cachedRemapEntries = new String[0];
     private static long cachedRemapGeneration = Long.MIN_VALUE;
     private static long cachedRosterGeneration = Long.MIN_VALUE;
     private static boolean cachedEnabled;
@@ -141,23 +140,22 @@ public final class NameRewriter {
      * The two OneConfig text lists are paired by index; incomplete rows are ignored.
      */
     private static void refreshRemapCache() {
-        String[] realNames = copy(NickHiderConfig.remapRealNames);
-        String[] replacements = copy(NickHiderConfig.remapReplacements);
-        if (Arrays.equals(cachedRemapRealNames, realNames)
-                && Arrays.equals(cachedRemapReplacements, replacements)) return;
+        String[] entries = copy(NickHiderConfig.remapEntries);
+        if (Arrays.equals(cachedRemapEntries, entries)) return;
 
         synchronized (NameRewriter.class) {
-            realNames = copy(NickHiderConfig.remapRealNames);
-            replacements = copy(NickHiderConfig.remapReplacements);
-            if (Arrays.equals(cachedRemapRealNames, realNames)
-                    && Arrays.equals(cachedRemapReplacements, replacements)) return;
+            entries = copy(NickHiderConfig.remapEntries);
+            if (Arrays.equals(cachedRemapEntries, entries)) return;
 
             LinkedHashMap<String, String> mapping = new LinkedHashMap<>();
             Set<String> protectedNames = new HashSet<>();
-            int count = Math.min(realNames.length, replacements.length);
-            for (int i = 0; i < count; i++) {
-                String real = safe(realNames[i]).trim();
-                String replacement = safe(replacements[i]).trim();
+            for (String entry : entries) {
+                if (entry == null) continue;
+                int separator = entry.indexOf((char) 31);
+                if (separator < 0) continue;
+
+                String real = entry.substring(0, separator).trim();
+                String replacement = entry.substring(separator + 1).trim();
                 if (real.isEmpty() || replacement.isEmpty() || real.equalsIgnoreCase(replacement)) continue;
 
                 String key = replacement.toLowerCase(Locale.ROOT);
@@ -171,8 +169,7 @@ public final class NameRewriter {
                     Collections.unmodifiableMap(new LinkedHashMap<>(mapping)),
                     Collections.unmodifiableSet(new HashSet<>(protectedNames)),
                     remaps.generation + 1L);
-            cachedRemapRealNames = realNames.clone();
-            cachedRemapReplacements = replacements.clone();
+            cachedRemapEntries = entries.clone();
         }
     }
 

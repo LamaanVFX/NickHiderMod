@@ -14,10 +14,10 @@ Client-side name and skin privacy controls for OneClient's Minecraft 1.8.9 Ornit
 
 ## Name remapping
 
-- The **Remap** category contains side-by-side **Real IGN** and **Replacement** text lists.
-- Entries are paired by their row position: the first Real IGN matches the first Replacement, the second matches the second, and so on.
-- Add one entry in each column for every mapping. Incomplete pairs are ignored until both fields are populated.
-- Matching is case-insensitive and username-boundary aware, so a short name does not rewrite part of a longer username.
+- The **Remap** category contains one repeatable entry per mapping.
+- Each entry has two fields on the same row: **Real IGN** on the left and **Replacement** on the right, plus a remove control.
+- **Add Entry** appends both fields together. Existing mappings from the earlier separate-list layout are migrated on startup.
+- Matching is case-insensitive and username-boundary aware; digits and underscores are treated as part of the Minecraft username.
 - Remapping is applied to incoming chat text, the vanilla tab list, Mellow's extended tab Name column, and in-world name-tag text. Existing Minecraft formatting codes are retained.
 - Configured remaps take priority over the existing Hide Other Names replacement so the specified Real IGN remains visible.
 

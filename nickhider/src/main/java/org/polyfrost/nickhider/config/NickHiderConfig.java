@@ -4,10 +4,10 @@ import org.polyfrost.nickhider.util.SkinPolicy;
 import org.polyfrost.oneconfig.api.config.v1.Config;
 import org.polyfrost.oneconfig.api.config.v1.Config.Category;
 import org.polyfrost.oneconfig.api.config.v1.annotations.Button;
+import org.polyfrost.oneconfig.api.config.v1.annotations.Include;
 import org.polyfrost.oneconfig.api.config.v1.annotations.MasterToggle;
 import org.polyfrost.oneconfig.api.config.v1.annotations.Switch;
 import org.polyfrost.oneconfig.api.config.v1.annotations.Text;
-import org.polyfrost.oneconfig.api.config.v1.annotations.TextList;
 
 /** Nick Hider's OneConfig v1 settings, grouped to mirror the supplied UI. */
 public final class NickHiderConfig extends Config {
@@ -38,21 +38,42 @@ public final class NickHiderConfig extends Config {
             placeholder = "Optional suffix")
     public static String suffix = "";
 
-    /**
-     * Remap entries are stored as two parallel lists. Entries at the same index form one pair:
-     * remapRealNames[i] is the real IGN and remapReplacements[i] is the nickname to replace.
-     */
-    @TextList(title = "Real IGN",
-            description = "The actual Minecraft username to display. Pair entries by row position with Replacement.",
-            category = "Remap", subcategory = "Mappings", placeholder = "Enter real IGN",
-            addText = "Add Entry", fullWidth = false, reorderable = false)
+    /** Legacy backing fields retained as hidden settings so existing mappings migrate safely. */
+    @Include
     public static String[] remapRealNames = new String[0];
 
-    @TextList(title = "Replacement",
-            description = "The nick or alias to replace with the Real IGN at the same row position.",
-            category = "Remap", subcategory = "Mappings", placeholder = "Enter replacement",
-            addText = "Add Entry", fullWidth = false, reorderable = false)
+    @Include
     public static String[] remapReplacements = new String[0];
+
+    /** One editable row stores a real IGN and its replacement nick together. */
+    @RemapEntriesOption(
+            title = "Remap Entries",
+            description = "Map a replacement nick to the real IGN shown in chat, tab and Mellow.",
+            category = "Remap",
+            subcategory = "Mappings"
+    )
+    public static String[] remapEntries = new String[0];
+
+    /** Convert configs created by the earlier separate-list layout into paired entries. */
+    public static void migrateLegacyRemaps() {
+        if (remapEntries != null && remapEntries.length > 0) return;
+
+        int realCount = remapRealNames == null ? 0 : remapRealNames.length;
+        int replacementCount = remapReplacements == null ? 0 : remapReplacements.length;
+        int count = Math.max(realCount, replacementCount);
+        if (count == 0) return;
+
+        String separator = String.valueOf((char) 31);
+        String[] migrated = new String[count];
+        for (int i = 0; i < count; i++) {
+            String real = i < realCount && remapRealNames[i] != null ? remapRealNames[i] : "";
+            String replacement = i < replacementCount && remapReplacements[i] != null
+                    ? remapReplacements[i] : "";
+            migrated[i] = real + separator + replacement;
+        }
+        remapEntries = migrated;
+        INSTANCE.save();
+    }
 
     @Switch(title = "Hide Skins", category = "Skin Hiding", subcategory = "General")
     public static boolean hideSkins = true;
