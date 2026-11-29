@@ -2,7 +2,7 @@ name: Build Nick Hider
 
 on:
   push:
-    branches: [main, fix/remap-with-victory-title]
+    branches: [main]
     paths:
       - 'nickhider/**'
       - '.github/workflows/build-nickhider.yml'
@@ -52,6 +52,7 @@ jobs:
           jar tf "$jar_file" | grep -q 'org/polyfrost/nickhider/mixin/MixinChatComponent.class'
           jar tf "$jar_file" | grep -q 'org/polyfrost/nickhider/mixin/MixinGameGuiTitle.class'
           jar tf "$jar_file" | grep -q 'org/polyfrost/nickhider/config/RemapListVisualizer.class'
+          jar tf "$jar_file" | grep -q 'org/polyfrost/nickhider/util/NameRewriter$RemapCache.class'
 
       - name: Upload JAR artifact
         uses: actions/upload-artifact@v4
