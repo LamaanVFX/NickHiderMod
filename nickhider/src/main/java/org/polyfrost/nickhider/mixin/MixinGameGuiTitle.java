@@ -1,6 +1,6 @@
 package org.polyfrost.nickhider.mixin;
 
-import net.minecraft.unmapped.C_97866173;
+import net.minecraft.client.gui.GameGui;
 import org.polyfrost.nickhider.util.NameRewriter;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -9,13 +9,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Restores the original title and subtitle nick rewrite hook.
- *
- * The attached working Nick Hider JAR targets the game GUI title renderer and rewrites
- * both visible strings before they are rendered. Keep this separate from the generic
- * chat/tab/nametag pipeline because these are HUD-owned title fields.
+ * Rewrites the local player's nickname in the HUD title and subtitle immediately before
+ * Minecraft renders them. Uses the mapped OneClient/Feather GameGui target and the real
+ * title/subtitle fields; it does not alter the chat, tab, Mellow, or nametag pipelines.
  */
-@Mixin(C_97866173.class)
+@Mixin(GameGui.class)
 public abstract class MixinGameGuiTitle {
     @Shadow
     private String title;
