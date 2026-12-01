@@ -320,7 +320,9 @@ public final class NameRewriter {
     }
 
     private static String makeReplacement(String custom, String prefix, String suffix) {
-        return custom.trim().isEmpty() ? "Player" : prefix + custom.trim() + suffix;
+        custom = custom.trim();
+        custom = custom.substring(0, Math.min(16, custom.length()));
+        return custom.isEmpty() ? "Player" : prefix + custom + suffix;
     }
 
     private static String safe(String value) {

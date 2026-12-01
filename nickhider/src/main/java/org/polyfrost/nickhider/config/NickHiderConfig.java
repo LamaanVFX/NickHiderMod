@@ -24,7 +24,7 @@ public final class NickHiderConfig extends Config {
     public static boolean hideYourName = true;
 
     @Text(title = "Custom Name", category = "Name Hiding", subcategory = "General",
-            placeholder = "Enter replacement name")
+            placeholder = "Maximum 16 characters", regex = "^.{0,16}$")
     public static String customName = "";
 
     @Text(title = "Prefix", category = "Name Hiding", subcategory = "Prefix And Suffix",
