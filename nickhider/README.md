@@ -12,22 +12,14 @@ Client-side name and skin privacy controls for OneClient's Minecraft 1.8.9 Ornit
 - The local account IGN, Minemen-style local `PlayerInfo` disguise alias, and captured Hypixel nick are matched as self aliases. The matcher accepts Minecraft formatting codes immediately before the name, while preserving those formatting codes in the output.
 - In-world player labels are rewritten at Entity.getDisplayName() only when the current entity is the local Minecraft player.
 
-## Name remapping
-
-- The **Remap** category contains one repeatable entry per mapping.
-- Each entry has two fields on the same row: **Real IGN** on the left and **Replacement** on the right, plus a remove control.
-- **Add Entry** appends both fields together. Existing mappings from the earlier separate-list layout are migrated on startup.
-- Matching is case-insensitive and username-boundary aware; digits and underscores are treated as part of the Minecraft username.
-- Remapping is applied to incoming chat text, the vanilla tab list, Mellow's extended tab Name column, and in-world name-tag text. Existing Minecraft formatting codes are retained.
-- Configured remaps take priority over the existing Hide Other Names replacement so the specified Real IGN remains visible.
-
-## Skin persistence and swapping
+## Skin persistence
 
 - When the first world is entered and no skin has been selected before, Nick Hider pins that account's skin as the active skin.
 - The selected skin profile UUID and name are stored in `nickhider-skin.properties` under the Fabric config directory. The skin texture itself is reloaded through OneConfig's SkinManagerCompat API after a client restart.
 - Changing Badlion accounts does not replace the active skin.
-- The Other tab contains an **Active Skin → Swap** button. Join a world with the account whose skin should become active, then click Swap. Nick Hider waits for that account's skin to load before replacing the previous active skin and saving the new selection.
 - The pinned skin is used for the local player when Use Real Skin For Self is enabled, and for other players when Use Own Skin For All is enabled. Existing Hide Skins and Hide NPC Skins behavior is unchanged.
+
+- Titles and subtitles retain the existing self-name rewrite hook.
 
 ## OneConfig master switch
 

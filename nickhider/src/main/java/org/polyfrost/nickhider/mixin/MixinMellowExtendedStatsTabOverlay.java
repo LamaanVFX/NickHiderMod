@@ -12,9 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * Mellow 7.1.3 builds each extended-tab cell in getColumnValue().
  * Column 2 is the Name column. Do not infer Hypixel self identity from PlayerInfo UUIDs:
  * Hypixel deliberately does not expose the nick as the authenticated session profile.
- *
- * In addition to the existing self-only nick rewrite, configured nick-to-IGN remaps are
- * applied to every Mellow Name-column entry.
+ 
  */
 @Pseudo
 @Mixin(targets = "com.roxiun.mellow.feature.stats.tab.ExtendedStatsTabOverlay", remap = false)
@@ -31,8 +29,7 @@ public abstract class MixinMellowExtendedStatsTabOverlay {
         if (column != 2) return;
 
         String original = cir.getReturnValue();
-        // Remaps apply to every Mellow Name-column row; the self nick rewrite remains self-only.
-        String rewritten = NameRewriter.rewriteRemappedText(NameRewriter.rewriteLocalDisplayText(original));
+        String rewritten = NameRewriter.rewriteLocalDisplayText(original);
         if (rewritten != null && !rewritten.equals(original)) {
             cir.setReturnValue(rewritten);
         }

@@ -14,7 +14,6 @@ public final class NickHider implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         NickHiderConfig.INSTANCE.preload();
-        NickHiderConfig.migrateLegacyRemaps();
 
         // OneConfig posts this once per game tick. Refreshes are rate-limited to one second,
         // and no roster or skin work is performed from a render callback.

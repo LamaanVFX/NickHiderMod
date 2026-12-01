@@ -22,7 +22,7 @@ import java.util.UUID;
  *
  * The profile identity is persisted, not the transient texture Identifier. On a new client
  * launch the selected profile is reloaded through OneConfig's legacy SkinManagerCompat API.
- * The first world entered selects the initial profile; the Other > Swap button selects a new one.
+ * The first world entered selects the initial profile when none has been saved.
  */
 public final class SkinPolicy {
     private static final Identifier HIDDEN_SKIN = new Identifier("textures/entity/steve.png");
@@ -63,46 +63,6 @@ public final class SkinPolicy {
         }
 
         requestPinnedSkinIfNeeded();
-    }
-
-    /**
-     * OneConfig's clickable Swap action. The current account becomes the new active skin only
-     * after its skin has successfully loaded; on failure the existing pinned skin is retained.
-     */
-    public static void swapToCurrentAccount() {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null) return;
-
-        GameProfile session = minecraft.getSession().getProfile();
-        if (session == null || session.getId() == null || session.getName() == null) return;
-
-        final GameProfile candidate = copyProfile(session);
-        final long requestId;
-        synchronized (LOCK) {
-            requestId = ++requestGeneration;
-            skinLoadInFlight = true;
-            nextRetryNanos = System.nanoTime() + RETRY_NANOS;
-        }
-
-        try {
-            minecraft.getSkinManager().getOrLoad(candidate).whenComplete((skin, failure) -> {
-                synchronized (LOCK) {
-                    if (requestId != requestGeneration) return;
-                    skinLoadInFlight = false;
-
-                    if (failure != null || skin == null || skin.texture() == null) return;
-
-                    pinnedProfile = candidate;
-                    pinnedSkin = skin.texture();
-                    nextRetryNanos = 0L;
-                    savePinnedProfile(candidate);
-                }
-            });
-        } catch (Throwable ignored) {
-            synchronized (LOCK) {
-                if (requestId == requestGeneration) skinLoadInFlight = false;
-            }
-        }
     }
 
     private static void requestPinnedSkinIfNeeded() {
@@ -220,7 +180,7 @@ public final class SkinPolicy {
         Identifier sharedSkin = pinnedSkin;
 
         if (local) {
-            // Preserve the first-loaded/swapped skin rather than changing with the active account.
+            // Preserve the first-loaded skin rather than changing with the active account.
             if (NickHiderConfig.useRealSkinForSelf) return sharedSkin != null ? sharedSkin : original;
             return NickHiderConfig.hideSkins ? HIDDEN_SKIN : original;
         }
@@ -231,9 +191,4 @@ public final class SkinPolicy {
         return original;
     }
 
-    /** Exposed for diagnostics and UI text if needed later. */
-    public static String activeSkinProfileName() {
-        GameProfile profile = pinnedProfile;
-        return profile == null ? "" : profile.getName();
-    }
 }

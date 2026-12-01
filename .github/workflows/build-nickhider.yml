@@ -2,14 +2,14 @@ name: Build Nick Hider
 
 on:
   push:
-    branches: [main]
+    branches: [main, release]
     paths:
       - 'nickhider/**'
       - '.github/workflows/build-nickhider.yml'
   workflow_dispatch:
 
 concurrency:
-  group: nickhider-build
+  group: nickhider-build-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:

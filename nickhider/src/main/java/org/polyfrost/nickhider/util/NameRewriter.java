@@ -7,15 +7,8 @@ import net.minecraft.text.TranslatableText;
 import org.polyfrost.nickhider.config.NickHiderConfig;
 
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -28,9 +21,6 @@ import java.util.regex.Pattern;
 public final class NameRewriter {
     private static volatile AliasCache aliases = AliasCache.EMPTY;
     private static volatile LocalAliasCache localAlias = LocalAliasCache.EMPTY;
-    private static volatile RemapCache remaps = RemapCache.EMPTY;
-    private static String[] cachedRemapEntries = new String[0];
-    private static long cachedRemapGeneration = Long.MIN_VALUE;
     private static long cachedRosterGeneration = Long.MIN_VALUE;
     private static boolean cachedEnabled;
     private static boolean cachedHideNames;
@@ -45,9 +35,7 @@ public final class NameRewriter {
 
     /** Called from OneConfig's tick event to refresh only the other-player roster cache. */
     public static void refresh() {
-        refreshRemapCache();
         ClientAccess.Snapshot roster = ClientAccess.snapshot();
-        RemapCache remap = remaps;
 
         String custom = safe(NickHiderConfig.customName);
         String prefix = safe(NickHiderConfig.prefix);
@@ -65,15 +53,12 @@ public final class NameRewriter {
                 && cachedHideOthers == hideOthers
                 && equal(cachedCustom, custom)
                 && equal(cachedPrefix, prefix)
-                && equal(cachedSuffix, suffix)
-                && cachedRemapGeneration == remap.generation) {
+                && equal(cachedSuffix, suffix)) {
             return;
         }
 
         synchronized (NameRewriter.class) {
             roster = ClientAccess.snapshot();
-            refreshRemapCache();
-            remap = remaps;
             custom = safe(NickHiderConfig.customName);
             prefix = safe(NickHiderConfig.prefix);
             suffix = safe(NickHiderConfig.suffix);
@@ -90,8 +75,7 @@ public final class NameRewriter {
                     && cachedHideOthers == hideOthers
                     && equal(cachedCustom, custom)
                     && equal(cachedPrefix, prefix)
-                    && equal(cachedSuffix, suffix)
-                && cachedRemapGeneration == remap.generation) {
+                    && equal(cachedSuffix, suffix)) {
                 return;
             }
 
@@ -105,7 +89,6 @@ public final class NameRewriter {
                 for (ClientAccess.PlayerIdentity player : roster.players) {
                     if (player.name == null || player.name.isEmpty() || player.local) continue;
                     if (ClientAccess.isLocalName(player.name)) continue;
-                    if (remap.protectedNames.contains(player.name.toLowerCase(Locale.ROOT))) continue;
                     names.add(player.name);
                 }
 
@@ -131,128 +114,7 @@ public final class NameRewriter {
             cachedCustom = custom;
             cachedPrefix = prefix;
             cachedSuffix = suffix;
-            cachedRemapGeneration = remap.generation;
         }
-    }
-
-    /**
-     * Rebuilds the nick-to-IGN lookup only when either editable list changes.
-     * The two OneConfig text lists are paired by index; incomplete rows are ignored.
-     */
-    private static void refreshRemapCache() {
-        String[] entries = copy(NickHiderConfig.remapEntries);
-        if (Arrays.equals(cachedRemapEntries, entries)) return;
-
-        synchronized (NameRewriter.class) {
-            entries = copy(NickHiderConfig.remapEntries);
-            if (Arrays.equals(cachedRemapEntries, entries)) return;
-
-            LinkedHashMap<String, String> mapping = new LinkedHashMap<>();
-            Set<String> protectedNames = new HashSet<>();
-            for (String entry : entries) {
-                if (entry == null) continue;
-                int separator = entry.indexOf((char) 31);
-                if (separator < 0) continue;
-
-                String real = entry.substring(0, separator).trim();
-                String replacement = entry.substring(separator + 1).trim();
-                if (real.isEmpty() || replacement.isEmpty() || real.equalsIgnoreCase(replacement)) continue;
-
-                String key = replacement.toLowerCase(Locale.ROOT);
-                // If the same nick is configured twice, the first row wins deterministically.
-                mapping.putIfAbsent(key, real);
-                protectedNames.add(key);
-                protectedNames.add(real.toLowerCase(Locale.ROOT));
-            }
-
-            remaps = new RemapCache(
-                    Collections.unmodifiableMap(new LinkedHashMap<>(mapping)),
-                    Collections.unmodifiableSet(new HashSet<>(protectedNames)),
-                    remaps.generation + 1L);
-            cachedRemapEntries = entries.clone();
-        }
-    }
-
-    private static String[] copy(String[] values) {
-        return values == null ? new String[0] : values.clone();
-    }
-
-    /**
-     * Replaces configured nick strings with their real IGN, preserving surrounding formatting
-     * codes and punctuation. Matching is case-insensitive and requires full username boundaries.
-     */
-    public static String rewriteRemappedText(String input) {
-        if (!NickHiderConfig.enabled || input == null || input.isEmpty()) return input;
-
-        RemapCache current = remaps;
-        if (current.mapping.isEmpty()) return input;
-
-        // Minecraft may insert legacy formatting pairs inside a visible username, e.g.
-        // "Damianblessing§r5". Ignore those pairs while matching, but retain them in output.
-        // Digits and underscores remain part of the same token.
-        StringBuilder output = new StringBuilder(input.length() + 16);
-        StringBuilder token = new StringBuilder(16);
-        StringBuilder rawToken = new StringBuilder(20);
-        StringBuilder inlineFormatting = new StringBuilder(8);
-
-        for (int i = 0; i < input.length(); i++) {
-            char c = input.charAt(i);
-
-            if (c == '\u00A7' && i + 1 < input.length() && isFormattingCode(input.charAt(i + 1))) {
-                char code = input.charAt(++i);
-                if (token.length() == 0) {
-                    // Formatting before a username belongs before the replacement.
-                    output.append(c).append(code);
-                } else {
-                    // Formatting inside the username is ignored for matching. If the nick
-                    // matches, move these codes after the replacement so the following text
-                    // retains its original formatting state.
-                    rawToken.append(c).append(code);
-                    inlineFormatting.append(c).append(code);
-                }
-            } else if (isUsernameCharacter(c)) {
-                token.append(c);
-                rawToken.append(c);
-            } else {
-                appendRemappedToken(output, token, rawToken, inlineFormatting, current.mapping);
-                output.append(c);
-            }
-        }
-
-        appendRemappedToken(output, token, rawToken, inlineFormatting, current.mapping);
-        return output.toString();
-    }
-
-    private static void appendRemappedToken(StringBuilder output, StringBuilder token,
-                                            StringBuilder rawToken, StringBuilder inlineFormatting,
-                                            Map<String, String> mapping) {
-        if (token.length() == 0) return;
-
-        String value = token.toString();
-        String replacement = mapping.get(value.toLowerCase(Locale.ROOT));
-        if (replacement == null) {
-            // No match: preserve the original characters and formatting positions exactly.
-            output.append(rawToken);
-        } else {
-            // Match against the whole visible username, including digits, even when Minecraft
-            // split its formatting with § codes. Preserve formatting without splitting the alias.
-            output.append(replacement).append(inlineFormatting);
-        }
-
-        token.setLength(0);
-        rawToken.setLength(0);
-        inlineFormatting.setLength(0);
-    }
-
-    private static boolean isUsernameCharacter(char c) {
-        return (c >= 'A' && c <= 'Z')
-                || (c >= 'a' && c <= 'z')
-                || (c >= '0' && c <= '9')
-                || c == '_';
-    }
-
-    private static boolean isFormattingCode(char c) {
-        return "0123456789abcdefklmnor".indexOf(Character.toLowerCase(c)) >= 0;
     }
 
     /**
@@ -331,18 +193,16 @@ public final class NameRewriter {
     public static String rewriteDisplayText(String input) {
         if (!NickHiderConfig.enabled || input == null || input.isEmpty()) return input;
 
-        // Run the existing privacy replacements first. Configured remaps are applied last so
-        // the requested Real IGN remains visible even when Hide Other Names is enabled.
-        if (!NickHiderConfig.hideNames) return rewriteRemappedText(input);
+        if (!NickHiderConfig.hideNames) return input;
 
         String output = rewriteLocalDisplayText(input);
-        if (!NickHiderConfig.hideOtherNames) return rewriteRemappedText(output);
+        if (!NickHiderConfig.hideOtherNames) return output;
 
         AliasCache current = aliases;
-        if (current.pattern == null) return rewriteRemappedText(output);
+        if (current.pattern == null) return output;
 
         Matcher matcher = current.pattern.matcher(output);
-        if (!matcher.find()) return rewriteRemappedText(output);
+        if (!matcher.find()) return output;
 
         String hideReplacement = Matcher.quoteReplacement(current.replacement);
         StringBuffer result = new StringBuffer(output.length() + 16);
@@ -350,7 +210,7 @@ public final class NameRewriter {
             matcher.appendReplacement(result, hideReplacement);
         } while (matcher.find());
         matcher.appendTail(result);
-        return rewriteRemappedText(result.toString());
+        return result.toString();
     }
 
     /** Rewrites the authenticated IGN and current disguise inside our overhead name component. */
@@ -366,7 +226,7 @@ public final class NameRewriter {
         if (current instanceof LiteralText) {
             LiteralText literal = (LiteralText) current;
             String before = literal.getRawString();
-            String after = rewriteRemappedText(rewriteLocalDisplayText(before));
+            String after = rewriteLocalDisplayText(before);
             if (!equal(before, after)) {
                 LiteralText copy = new LiteralText(after);
                 copy.setStyle(literal.getStyle());
@@ -387,7 +247,7 @@ public final class NameRewriter {
                     if (arg instanceof Text) {
                         args[i] = rewriteOwnComponent((Text) arg, depth + 1);
                     } else if (arg instanceof String) {
-                        args[i] = rewriteRemappedText(rewriteLocalDisplayText((String) arg));
+                        args[i] = rewriteLocalDisplayText((String) arg);
                     }
                 }
             }
@@ -469,22 +329,6 @@ public final class NameRewriter {
 
     private static boolean equal(String a, String b) {
         return a == b || (a != null && a.equals(b));
-    }
-
-    private static final class RemapCache {
-        private static final RemapCache EMPTY = new RemapCache(
-                Collections.<String, String>emptyMap(),
-                Collections.<String>emptySet(), 0L);
-
-        private final Map<String, String> mapping;
-        private final Set<String> protectedNames;
-        private final long generation;
-
-        private RemapCache(Map<String, String> mapping, Set<String> protectedNames, long generation) {
-            this.mapping = mapping;
-            this.protectedNames = protectedNames;
-            this.generation = generation;
-        }
     }
 
     private static final class AliasCache {
