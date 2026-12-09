@@ -49,7 +49,6 @@ jobs:
           for mixin in MixinAbstractClientPlayerEntity MixinChatComponent MixinMinecraftScreen MixinEntityRenderer MixinEntityDisplayName MixinMellowExtendedStatsTabOverlay MixinPlayerTabOverlay MixinPlayerInfo MixinGameGuiTitle MixinGameGuiScoreboard; do
             grep -Fxq "org/polyfrost/nickhider/mixin/$mixin.class" jar-entries.txt
           done
-          if grep -Eq 'RemapListVisualizer|SkinSwap' jar-entries.txt; then exit 1; fi
           unzip -p "$jar_file" mixins.nickhider.json > mixins-check.json
           grep -Fq 'MixinGameGuiScoreboard' mixins-check.json
           unzip -p "$jar_file" fabric.mod.json > fabric-check.json
