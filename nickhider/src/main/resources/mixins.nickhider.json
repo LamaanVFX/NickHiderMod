@@ -13,7 +13,8 @@
     "MixinMellowExtendedStatsTabOverlay",
     "MixinPlayerTabOverlay",
     "MixinPlayerInfo",
-    "MixinGameGuiTitle"
+    "MixinGameGuiTitle",
+    "MixinGameGuiScoreboard"
   ],
   "injectors": {
     "defaultRequire": 1

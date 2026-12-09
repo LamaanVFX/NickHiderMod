@@ -6,6 +6,7 @@ on:
     paths:
       - 'nickhider/**'
       - '.github/workflows/build-nickhider.yml'
+      - 'README.md'
   workflow_dispatch:
 
 concurrency:
@@ -22,39 +23,42 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-
       - name: Set up Temurin JDK 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '25'
           cache: gradle
-
       - name: Install Gradle 9.6.1
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.6.1'
-
-      - name: Build remapped mod
+      - name: Build mod
         working-directory: nickhider
         run: gradle --no-daemon clean build
-
       - name: Verify distributable JAR and mixin metadata
+        id: verify
         working-directory: nickhider
         shell: bash
         run: |
           set -euo pipefail
           jar_file="$(find build/libs -maxdepth 1 -type f -name '*1.8.9-ornithe*.jar' ! -name '*sources.jar' ! -name '*dev.jar' -print -quit)"
           test -n "$jar_file"
-          jar tf "$jar_file" | grep -q '^mixins.nickhider.refmap.json$'
-          jar tf "$jar_file" | grep -q 'org/polyfrost/nickhider/mixin/MixinPlayerTabOverlay.class'
-          jar tf "$jar_file" | grep -q 'org/polyfrost/nickhider/mixin/MixinPlayerInfo.class'
-          jar tf "$jar_file" | grep -q 'org/polyfrost/nickhider/mixin/MixinChatComponent.class'
-
+          jar tf "$jar_file" > jar-entries.txt
+          grep -Fxq 'mixins.nickhider.refmap.json' jar-entries.txt
+          for mixin in MixinAbstractClientPlayerEntity MixinChatComponent MixinMinecraftScreen MixinEntityRenderer MixinEntityDisplayName MixinMellowExtendedStatsTabOverlay MixinPlayerTabOverlay MixinPlayerInfo MixinGameGuiTitle MixinGameGuiScoreboard; do
+            grep -Fxq "org/polyfrost/nickhider/mixin/$mixin.class" jar-entries.txt
+          done
+          if grep -Eq 'RemapListVisualizer|SkinSwap' jar-entries.txt; then exit 1; fi
+          unzip -p "$jar_file" mixins.nickhider.json > mixins-check.json
+          grep -Fq 'MixinGameGuiScoreboard' mixins-check.json
+          unzip -p "$jar_file" fabric.mod.json > fabric-check.json
+          grep -Fq '1.0.15+1.8.9-ornithe' fabric-check.json
+          echo "jar=nickhider/$jar_file" >> "$GITHUB_OUTPUT"
       - name: Upload JAR artifact
         uses: actions/upload-artifact@v4
         with:
           name: NickHider-Minecraft-1.8.9-Ornithe
-          path: nickhider/build/libs/*1.8.9-ornithe*.jar
+          path: ${{ steps.verify.outputs.jar }}
           if-no-files-found: error
           retention-days: 30

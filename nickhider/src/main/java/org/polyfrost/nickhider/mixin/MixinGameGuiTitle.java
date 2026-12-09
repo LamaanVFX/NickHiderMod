@@ -1,33 +1,25 @@
 package org.polyfrost.nickhider.mixin;
 
+import net.minecraft.client.gui.GameGui;
 import org.polyfrost.nickhider.util.NameRewriter;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Restores the original title and subtitle nick rewrite hook.
- *
- * The attached working Nick Hider JAR targets the game GUI title renderer and rewrites
- * both visible strings before they are rendered. Keep this separate from the generic
- * chat/tab/nametag pipeline because these are HUD-owned title fields.
- */
-// Match the working production JAR's intermediary target directly.
-@Pseudo
-@Mixin(targets = "net.minecraft.unmapped.C_97866173", remap = false)
+/** Rewrites the visible title and subtitle before the HUD renders them. */
+@Mixin(GameGui.class)
 public abstract class MixinGameGuiTitle {
-    @Shadow(remap = false)
-    private String f_53236833;
+    @Shadow
+    private String title;
 
-    @Shadow(remap = false)
-    private String f_62781793;
+    @Shadow
+    private String subtitle;
 
-    @Inject(method = "m_94668477(F)V", at = @At("HEAD"), remap = false)
+    @Inject(method = "render", at = @At("HEAD"))
     private void nickhider$rewriteVisibleTitles(float tickDelta, CallbackInfo ci) {
-        this.f_53236833 = NameRewriter.rewriteLocalDisplayText(this.f_53236833);
-        this.f_62781793 = NameRewriter.rewriteLocalDisplayText(this.f_62781793);
+        this.title = NameRewriter.rewriteLocalDisplayText(this.title);
+        this.subtitle = NameRewriter.rewriteLocalDisplayText(this.subtitle);
     }
 }
